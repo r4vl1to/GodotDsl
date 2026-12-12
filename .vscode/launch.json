@@ -1,0 +1,40 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Godot (Escena Principal)",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "C:\\Godot\\Godot_v4.8-stable_mono_win64\\Godot_v4.8-stable_mono_win64\\Godot.exe",
+            "args": [
+                "--path",
+                "${workspaceFolder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "dotrush: Build",
+            "console": "internalConsole"
+        },
+         {
+            "name": "Elegir Escena y Lanzar",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "C:\\Godot\\Godot_v4.8-stable_mono_win64\\Godot_v4.8-stable_mono_win64\\Godot.exe",
+            "args": [
+                "--path",
+                "${workspaceFolder}",
+                "res://${input:scenePath}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "dotrush: Build",
+            "console": "internalConsole"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "scenePath",
+            "type": "promptString",
+            "description": "Ruta de la escena (ej. main.tscn o Scenes/nivel1.tscn)",
+            "default": "main.tscn"
+        }
+    ]
+}

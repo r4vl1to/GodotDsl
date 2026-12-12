@@ -1,0 +1,15 @@
+# Godot 4+
+.godot/
+/android/
+
+# .NET / C#
+bin/
+obj/
+.mono/
+mono_crash.*
+*.user
+*.old
+
+# IDEs
+.vs/
+.idea/
