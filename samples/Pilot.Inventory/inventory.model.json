@@ -222,7 +222,7 @@
                 "serializationKey": "slot"
               }
             ],
-            "uniqueBy": [ "Slot" ],
+            "uniqueBy": [ "lattr_equipped_slot" ],
             "duplicateTargetPolicy": "RejectIfLinkAttributesDiffer"
           }
         ],
@@ -273,7 +273,7 @@
             "name": "Rarity",
             "typeId": "enum_item_rarity",
             "isNullable": false,
-            "defaultValue": "Common",
+            "defaultValue": "en_rarity_common",
             "componentGroupId": "grp_item_data",
             "serializationKey": "rarity"
           },
@@ -319,7 +319,7 @@
             "name": "Slot",
             "typeId": "enum_equipment_slot",
             "isNullable": false,
-            "defaultValue": "MainHand",
+            "defaultValue": "en_slot_main_hand",
             "componentGroupId": "grp_equipment_stats",
             "serializationKey": "slot"
           },
