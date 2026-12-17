@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Modeling.Generation\Modeling.Generation.csproj" />
     <ProjectReference Include="..\..\src\Runtime.Friflo\Runtime.Friflo.csproj" />
     <ProjectReference Include="..\..\samples\Pilot.Inventory.EcsGenerated\Pilot.Inventory.EcsGenerated.csproj" />
+    <ProjectReference Include="..\..\samples\Pilot.Inventory.OopGenerated\Pilot.Inventory.OopGenerated.csproj" />
     <ProjectReference Include="..\Pilot.Inventory.FunctionalTests\Pilot.Inventory.FunctionalTests.csproj" />
   </ItemGroup>
 

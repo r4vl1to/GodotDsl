@@ -15,7 +15,7 @@ public sealed class ModelGenerationPipeline
     private readonly List<IProfileValidator> _profileValidators = [];
 
     public ModelGenerationPipeline()
-        : this([new FrifloEcsCodeGenerator()], [])
+        : this([new FrifloEcsCodeGenerator(), new OopCodeGenerator()], [])
     {
     }
 

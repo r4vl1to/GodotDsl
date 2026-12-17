@@ -1,0 +1,1199 @@
+using Modeling.Core.Model;
+using Modeling.Generation.Config;
+using Modeling.Generation.Ir;
+using Modeling.Generation.Output;
+
+namespace Modeling.Generation.Emitters;
+
+public sealed class OopCodeGenerator : ICodeGenerator
+{
+    public GenerationTarget Target => GenerationTarget.MinimalOop;
+
+    public IReadOnlyList<GeneratedFile> Generate(IrModel model, GenModelDocument genModel)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(genModel);
+
+        var files = new List<GeneratedFile>();
+        var package = model.Package;
+        string baseObjectName = GetBaseObjectName(package.Name);
+        string contextName = GetContextName(package.Name);
+
+        // Precompute incoming reference maps (for target-side back-references / cleanup / holders)
+        var incomingRefsByTargetClassId = BuildIncomingReferencesMap(package);
+        var markersByMinimalClassName = BuildMarkersByClassMap(package);
+
+        // 1. Enums
+        foreach (var en in package.Enums)
+        {
+            files.Add(new GeneratedFile($"Enums/{en.Name}.g.cs", EmitEnum(model, en)));
+        }
+
+        // 2. Runtime base object & context (pure C#, zero external dependencies)
+        files.Add(new GeneratedFile($"{baseObjectName}.g.cs", EmitBaseObject(model, baseObjectName, contextName)));
+        files.Add(new GeneratedFile($"{contextName}.g.cs", EmitContext(model, baseObjectName, contextName)));
+
+        // 3. Link & ValueRelation entry structs
+        foreach (var cls in package.Classes)
+        {
+            foreach (var reference in cls.References)
+            {
+                if (!reference.IsContainment &&
+                    !reference.IsDerivedOpposite &&
+                    reference.Cardinality == ReferenceCardinality.ZeroOrMany &&
+                    reference.LinkAttributes.Count > 0)
+                {
+                    string linkTypeName = GetLinkEntryName(cls.Name, reference.Name);
+                    files.Add(new GeneratedFile($"Relations/{linkTypeName}.g.cs", EmitLinkEntry(model, reference, linkTypeName)));
+                }
+            }
+
+            foreach (var vrel in cls.ValueRelations)
+            {
+                string entryName = GetValueRelationEntryName(cls.Name, vrel.Name);
+                files.Add(new GeneratedFile($"Relations/{entryName}.g.cs", EmitValueRelationEntry(model, vrel, entryName)));
+            }
+        }
+
+        // 4. Domain classes (non-marker; ComponentGroups flattened as properties)
+        foreach (var cls in package.Classes)
+        {
+            if (cls.IsMarker)
+            {
+                continue;
+            }
+
+            incomingRefsByTargetClassId.TryGetValue(cls.Id, out var incomingRefs);
+            markersByMinimalClassName.TryGetValue(cls.Name, out var markers);
+            files.Add(new GeneratedFile(
+                $"Classes/{cls.Name}.g.cs",
+                EmitClass(model, cls, baseObjectName, contextName, incomingRefs ?? [], markers ?? [])));
+        }
+
+        // 5. Factory & helpers with symmetric partial hooks
+        files.Add(new GeneratedFile($"{model.FactoryName}.g.cs", EmitFactory(model, baseObjectName, contextName, incomingRefsByTargetClassId)));
+
+        files.Sort(static (a, b) => string.CompareOrdinal(a.RelativePath, b.RelativePath));
+        return files;
+    }
+
+    private static Dictionary<string, List<IrReference>> BuildIncomingReferencesMap(IrPackage package)
+    {
+        var map = new Dictionary<string, List<IrReference>>(StringComparer.Ordinal);
+        foreach (var cls in package.Classes)
+        {
+            foreach (var reference in cls.References)
+            {
+                if (reference.IsContainment || reference.IsDerivedOpposite)
+                {
+                    continue;
+                }
+
+                if (!map.TryGetValue(reference.TargetClassId, out var list))
+                {
+                    list = [];
+                    map[reference.TargetClassId] = list;
+                }
+
+                list.Add(reference);
+            }
+        }
+
+        return map;
+    }
+
+    private static Dictionary<string, List<IrClass>> BuildMarkersByClassMap(IrPackage package)
+    {
+        var map = new Dictionary<string, List<IrClass>>(StringComparer.Ordinal);
+        foreach (var cls in package.Classes)
+        {
+            if (!cls.IsMarker)
+            {
+                continue;
+            }
+
+            foreach (var targetClassName in cls.ApplicableConcreteClassNames)
+            {
+                if (!map.TryGetValue(targetClassName, out var list))
+                {
+                    list = [];
+                    map[targetClassName] = list;
+                }
+
+                list.Add(cls);
+            }
+        }
+
+        return map;
+    }
+
+    private static string EmitEnum(IrModel model, IrEnum en)
+    {
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {model.RootNamespace};");
+        w.WriteLine();
+        w.OpenBlock($"public enum {en.Name}");
+        for (int i = 0; i < en.Members.Count; i++)
+        {
+            var member = en.Members[i];
+            string comma = i < en.Members.Count - 1 ? "," : "";
+            w.WriteLine($"{member.Name} = {member.Value}{comma}");
+        }
+        w.CloseBlock();
+        return w.ToString();
+    }
+
+    private static string EmitBaseObject(IrModel model, string baseObjectName, string contextName)
+    {
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {model.RootNamespace};");
+        w.WriteLine();
+        w.OpenBlock($"public abstract partial class {baseObjectName}");
+        w.OpenBlock($"protected {baseObjectName}({Qualify(model.RootNamespace, contextName)} context, int id)");
+        w.WriteLine("Context = context;");
+        w.WriteLine("Id = id;");
+        w.CloseBlock();
+        w.WriteLine();
+        w.WriteLine($"public {Qualify(model.RootNamespace, contextName)} Context {{ get; }}");
+        w.WriteLine("public int Id { get; }");
+        w.WriteLine("public bool IsDeleted { get; internal set; }");
+        w.WriteLine($"public {Qualify(model.RootNamespace, baseObjectName)}? ContainerOwner {{ get; internal set; }}");
+        w.WriteLine("public string? ContainmentTag { get; internal set; }");
+        w.WriteLine("internal global::System.Action? RemoveFromCurrentContainer { get; set; }");
+        w.WriteLine();
+        w.OpenBlock("internal void DetachFromContainer()");
+        w.WriteLine("RemoveFromCurrentContainer?.Invoke();");
+        w.WriteLine("RemoveFromCurrentContainer = null;");
+        w.WriteLine("ContainerOwner = null;");
+        w.WriteLine("ContainmentTag = null;");
+        w.CloseBlock();
+        w.WriteLine();
+        w.WriteLine("internal virtual void CleanupOnDelete() { }");
+        w.CloseBlock();
+        return w.ToString();
+    }
+
+    private static string EmitContext(IrModel model, string baseObjectName, string contextName)
+    {
+        string qualBase = Qualify(model.RootNamespace, baseObjectName);
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {model.RootNamespace};");
+        w.WriteLine();
+        w.OpenBlock($"public sealed partial class {contextName}");
+        w.WriteLine("private int _nextId = 1;");
+        w.WriteLine($"private readonly global::System.Collections.Generic.Dictionary<int, {qualBase}> _objects = new();");
+        w.WriteLine();
+        w.WriteLine("public int Count => _objects.Count;");
+        w.WriteLine();
+        w.WriteLine("internal int AllocateId() => _nextId++;");
+        w.WriteLine();
+        w.OpenBlock($"internal void Register({qualBase} obj)");
+        w.WriteLine("_objects.Add(obj.Id, obj);");
+        w.CloseBlock();
+        w.WriteLine();
+        w.OpenBlock($"internal void Unregister({qualBase} obj)");
+        w.WriteLine("_objects.Remove(obj.Id);");
+        w.CloseBlock();
+        w.WriteLine();
+        w.OpenBlock($"public bool TryGetObject(int id, out {qualBase}? obj)");
+        w.OpenBlock("if (_objects.TryGetValue(id, out var found) && !found.IsDeleted)");
+        w.WriteLine("obj = found;");
+        w.WriteLine("return true;");
+        w.CloseBlock();
+        w.WriteLine("obj = null;");
+        w.WriteLine("return false;");
+        w.CloseBlock();
+        w.WriteLine();
+        w.OpenBlock($"public T GetRequired<T>(int id, string paramName, string expectedClass) where T : {qualBase}");
+        w.OpenBlock("if (!_objects.TryGetValue(id, out var obj) || obj.IsDeleted || obj is not T typed)");
+        w.WriteLine("throw new global::System.ArgumentException($\"Se esperaba un objeto válido de tipo {expectedClass}.\", paramName);");
+        w.CloseBlock();
+        w.WriteLine("return typed;");
+        w.CloseBlock();
+        w.CloseBlock();
+        return w.ToString();
+    }
+
+    private static string EmitLinkEntry(IrModel model, IrReference reference, string linkTypeName)
+    {
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {model.RootNamespace};");
+        w.WriteLine();
+        string targetType = Qualify(model.RootNamespace, reference.TargetClassName);
+        var props = new List<string> { $"{targetType} Target" };
+        foreach (var la in reference.LinkAttributes)
+        {
+            props.Add($"{la.Type.CSharpTypeName} {la.Name}");
+        }
+        w.WriteLine($"public readonly partial record struct {linkTypeName}({string.Join(", ", props)});");
+        return w.ToString();
+    }
+
+    private static string EmitValueRelationEntry(IrModel model, IrValueRelation vrel, string entryName)
+    {
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {model.RootNamespace};");
+        w.WriteLine();
+        var props = vrel.Attributes.Select(a => $"{a.Type.CSharpTypeName} {a.Name}");
+        w.WriteLine($"public readonly partial record struct {entryName}({string.Join(", ", props)});");
+        return w.ToString();
+    }
+
+    private static string EmitClass(
+        IrModel model,
+        IrClass cls,
+        string baseObjectName,
+        string contextName,
+        IReadOnlyList<IrReference> incomingRefs,
+        IReadOnlyList<IrClass> appliedMarkers)
+    {
+        string ns = model.RootNamespace;
+        string qualContext = Qualify(ns, contextName);
+        string baseType = cls.BaseClassName is not null
+            ? Qualify(ns, cls.BaseClassName)
+            : Qualify(ns, baseObjectName);
+
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {ns};");
+        w.WriteLine();
+
+        string modifier = cls.IsAbstract ? "public abstract partial class" : "public partial class";
+        w.OpenBlock($"{modifier} {cls.Name} : {baseType}");
+
+        // Constructor
+        var requiredOneRefs = cls.References
+            .Where(r => !r.IsContainment && !r.IsDerivedOpposite && r.Cardinality == ReferenceCardinality.One)
+            .ToList();
+
+        var ctorParams = new List<string> { $"{qualContext} context", "int id" };
+        foreach (var attr in cls.EffectiveAttributes)
+        {
+            ctorParams.Add($"{attr.Type.CSharpTypeName} {attr.ParameterName}");
+        }
+        foreach (var oneRef in requiredOneRefs)
+        {
+            ctorParams.Add($"{Qualify(ns, oneRef.TargetClassName)} {IrBuilder.ToCamelCaseParameter(oneRef.Name)}");
+        }
+
+        int inheritedAttrCount = cls.EffectiveAttributes.Count - cls.OwnAttributes.Count;
+        var baseArgs = new List<string> { "context", "id" };
+        for (int i = 0; i < inheritedAttrCount; i++)
+        {
+            baseArgs.Add(cls.EffectiveAttributes[i].ParameterName);
+        }
+
+        string ctorVisibility = cls.IsAbstract ? "protected" : "internal";
+        w.WriteLine($"{ctorVisibility} {cls.Name}({string.Join(", ", ctorParams)})");
+        w.Indent();
+        w.WriteLine($": base({string.Join(", ", baseArgs)})");
+        w.Dedent();
+        w.OpenBlock();
+        foreach (var attr in cls.OwnAttributes)
+        {
+            w.WriteLine($"{attr.Name} = {attr.ParameterName};");
+        }
+        foreach (var oneRef in requiredOneRefs)
+        {
+            string paramName = IrBuilder.ToCamelCaseParameter(oneRef.Name);
+            w.WriteLine($"{oneRef.Name} = {paramName};");
+        }
+        w.CloseBlock();
+
+        // Flattened properties from OwnAttributes (ComponentGroups are flattened in OOP)
+        if (cls.OwnAttributes.Count > 0)
+        {
+            w.WriteLine();
+            foreach (var attr in cls.OwnAttributes)
+            {
+                w.WriteLine($"public {attr.Type.CSharpTypeName} {attr.Name} {{ get; set; }}");
+            }
+        }
+
+        // Mutable runtime marker properties
+        if (appliedMarkers.Count > 0)
+        {
+            w.WriteLine();
+            foreach (var marker in appliedMarkers)
+            {
+                w.WriteLine($"public bool Is{marker.Name} {{ get; internal set; }}");
+            }
+        }
+
+        // Own references
+        foreach (var reference in cls.References)
+        {
+            w.WriteLine();
+            string targetType = Qualify(ns, reference.TargetClassName);
+            string fieldName = GetBackingFieldName(reference.Name);
+
+            if (reference.IsContainment)
+            {
+                if (reference.IsUnique && !reference.IsOrdered)
+                {
+                    w.WriteLine($"internal readonly global::System.Collections.Generic.HashSet<{targetType}> {fieldName} = new();");
+                }
+                else
+                {
+                    w.WriteLine($"internal readonly global::System.Collections.Generic.List<{targetType}> {fieldName} = new();");
+                }
+
+                w.WriteLine($"public global::System.Collections.Generic.IReadOnlyCollection<{targetType}> {reference.Name} => {fieldName};");
+            }
+            else if (reference.IsDerivedOpposite)
+            {
+                w.WriteLine($"internal readonly global::System.Collections.Generic.HashSet<{targetType}> {fieldName} = new();");
+                w.WriteLine($"public global::System.Collections.Generic.IReadOnlyCollection<{targetType}> {reference.Name} => {fieldName};");
+            }
+            else if (reference.Cardinality == ReferenceCardinality.One)
+            {
+                w.WriteLine($"public {targetType} {reference.Name} {{ get; internal set; }}");
+            }
+            else if (reference.Cardinality == ReferenceCardinality.ZeroOrOne)
+            {
+                w.WriteLine($"public {targetType}? {reference.Name} {{ get; internal set; }}");
+            }
+            else
+            {
+                // ZeroOrMany non-containment
+                if (reference.LinkAttributes.Count > 0)
+                {
+                    string entryType = Qualify(ns, GetLinkEntryName(cls.Name, reference.Name));
+                    if (reference.IsUnique && !reference.IsOrdered)
+                    {
+                        w.WriteLine($"internal readonly global::System.Collections.Generic.Dictionary<{targetType}, {entryType}> {fieldName} = new();");
+                        w.WriteLine($"public global::System.Collections.Generic.IReadOnlyCollection<{entryType}> {reference.Name} => {fieldName}.Values;");
+                    }
+                    else
+                    {
+                        w.WriteLine($"internal readonly global::System.Collections.Generic.List<{entryType}> {fieldName} = new();");
+                        w.WriteLine($"public global::System.Collections.Generic.IReadOnlyList<{entryType}> {reference.Name} => {fieldName};");
+                    }
+                }
+                else if (reference.IsUnique && !reference.IsOrdered)
+                {
+                    w.WriteLine($"internal readonly global::System.Collections.Generic.HashSet<{targetType}> {fieldName} = new();");
+                    w.WriteLine($"public global::System.Collections.Generic.IReadOnlyCollection<{targetType}> {reference.Name} => {fieldName};");
+                }
+                else
+                {
+                    w.WriteLine($"internal readonly global::System.Collections.Generic.List<{targetType}> {fieldName} = new();");
+                    w.WriteLine($"public global::System.Collections.Generic.IReadOnlyList<{targetType}> {reference.Name} => {fieldName};");
+                }
+            }
+        }
+
+        // ValueRelations -> Dictionary<TKey, Entry>
+        foreach (var vrel in cls.ValueRelations)
+        {
+            w.WriteLine();
+            string fieldName = GetBackingFieldName(vrel.Name);
+            string keyType = vrel.KeyAttribute.Type.CSharpTypeName;
+            string entryType = Qualify(ns, GetValueRelationEntryName(cls.Name, vrel.Name));
+            w.WriteLine($"internal readonly global::System.Collections.Generic.Dictionary<{keyType}, {entryType}> {fieldName} = new();");
+            w.WriteLine($"public global::System.Collections.Generic.IReadOnlyDictionary<{keyType}, {entryType}> {vrel.Name} => {fieldName};");
+        }
+
+        // Incoming reference trackers for non-derived non-containment references targeting this class
+        foreach (var incRef in incomingRefs)
+        {
+            // If this class already declares a derived opposite for incRef, reuse that backing collection!
+            bool hasDerivedOppositeHere = incRef.OppositeReferenceId is not null &&
+                cls.References.Any(r => r.IsDerivedOpposite && string.Equals(r.Id, incRef.OppositeReferenceId, StringComparison.Ordinal));
+            if (hasDerivedOppositeHere)
+            {
+                continue;
+            }
+
+            w.WriteLine();
+            string ownerType = Qualify(ns, incRef.OwnerClassName);
+            string holderField = GetIncomingHolderFieldName(incRef.OwnerClassName, incRef.Name);
+            w.WriteLine($"internal readonly global::System.Collections.Generic.HashSet<{ownerType}> {holderField} = new();");
+        }
+
+        // CleanupOnDelete override
+        var containmentRefs = cls.References.Where(r => r.IsContainment).ToList();
+        var outgoingNonContainmentRefs = cls.References.Where(r => !r.IsContainment && !r.IsDerivedOpposite).ToList();
+
+        if (containmentRefs.Count > 0 || outgoingNonContainmentRefs.Count > 0 || incomingRefs.Count > 0 || cls.ValueRelations.Count > 0)
+        {
+            w.WriteLine();
+            w.OpenBlock("internal override void CleanupOnDelete()");
+            w.WriteLine("base.CleanupOnDelete();");
+
+            // 1. Cascade delete contained children
+            foreach (var cRef in containmentRefs)
+            {
+                string fieldName = GetBackingFieldName(cRef.Name);
+                w.WriteLine($"var snap_{cRef.Name} = new global::System.Collections.Generic.List<{Qualify(ns, cRef.TargetClassName)}>({fieldName});");
+                w.WriteLine($"{fieldName}.Clear();");
+                w.OpenBlock($"foreach (var child in snap_{cRef.Name})");
+                w.WriteLine("child.RemoveFromCurrentContainer = null;");
+                w.WriteLine("child.ContainerOwner = null;");
+                w.WriteLine("child.ContainmentTag = null;");
+                w.WriteLine($"{Qualify(ns, model.FactoryName)}.DeleteObjectInternal(child);");
+                w.CloseBlock();
+            }
+
+            // 2. Clean outgoing links so targets & opposites stay consistent
+            foreach (var outRef in outgoingNonContainmentRefs)
+            {
+                string targetHolderField = ResolveIncomingCollectionFieldOnTarget(model.Package, outRef);
+                if (outRef.Cardinality == ReferenceCardinality.ZeroOrOne)
+                {
+                    w.OpenBlock($"if ({outRef.Name} is not null)");
+                    w.WriteLine($"{outRef.Name}.{targetHolderField}.Remove(this);");
+                    w.WriteLine($"{outRef.Name} = null;");
+                    w.CloseBlock();
+                }
+                else if (outRef.Cardinality == ReferenceCardinality.One)
+                {
+                    w.WriteLine($"{outRef.Name}.{targetHolderField}.Remove(this);");
+                }
+                else
+                {
+                    string fieldName = GetBackingFieldName(outRef.Name);
+                    if (outRef.LinkAttributes.Count > 0 && outRef.IsUnique && !outRef.IsOrdered)
+                    {
+                        w.OpenBlock($"foreach (var target in {fieldName}.Keys)");
+                        w.WriteLine($"target.{targetHolderField}.Remove(this);");
+                        w.CloseBlock();
+                    }
+                    else if (outRef.LinkAttributes.Count > 0)
+                    {
+                        w.OpenBlock($"foreach (var link in {fieldName})");
+                        w.WriteLine($"link.Target.{targetHolderField}.Remove(this);");
+                        w.CloseBlock();
+                    }
+                    else
+                    {
+                        w.OpenBlock($"foreach (var target in {fieldName})");
+                        w.WriteLine($"target.{targetHolderField}.Remove(this);");
+                        w.CloseBlock();
+                    }
+                    w.WriteLine($"{fieldName}.Clear();");
+                }
+            }
+
+            // 3. Clean incoming references pointing to this deleted object
+            foreach (var incRef in incomingRefs)
+            {
+                string holderField = ResolveIncomingCollectionFieldOnTarget(model.Package, incRef);
+                string ownerType = Qualify(ns, incRef.OwnerClassName);
+                w.WriteLine($"var snapInc_{incRef.OwnerClassName}_{incRef.Name} = new global::System.Collections.Generic.List<{ownerType}>({holderField});");
+                w.WriteLine($"{holderField}.Clear();");
+                w.OpenBlock($"foreach (var holder in snapInc_{incRef.OwnerClassName}_{incRef.Name})");
+                if (incRef.Cardinality == ReferenceCardinality.ZeroOrOne)
+                {
+                    w.OpenBlock($"if (global::System.Object.ReferenceEquals(holder.{incRef.Name}, this))");
+                    w.WriteLine($"holder.{incRef.Name} = null;");
+                    w.CloseBlock();
+                }
+                else if (incRef.Cardinality == ReferenceCardinality.ZeroOrMany)
+                {
+                    string ownerField = GetBackingFieldName(incRef.Name);
+                    if (incRef.LinkAttributes.Count > 0 && incRef.IsUnique && !incRef.IsOrdered)
+                    {
+                        w.WriteLine($"holder.{ownerField}.Remove(this);");
+                    }
+                    else if (incRef.LinkAttributes.Count > 0)
+                    {
+                        w.WriteLine($"holder.{ownerField}.RemoveAll(l => global::System.Object.ReferenceEquals(l.Target, this));");
+                    }
+                    else
+                    {
+                        w.WriteLine($"holder.{ownerField}.Remove(this);");
+                    }
+                }
+                w.CloseBlock();
+            }
+
+            // 4. Clear value relations
+            foreach (var vrel in cls.ValueRelations)
+            {
+                w.WriteLine($"{GetBackingFieldName(vrel.Name)}.Clear();");
+            }
+
+            w.CloseBlock();
+        }
+
+        w.CloseBlock();
+        return w.ToString();
+    }
+
+    private static string EmitFactory(
+        IrModel model,
+        string baseObjectName,
+        string contextName,
+        Dictionary<string, List<IrReference>> incomingRefsByTargetClassId)
+    {
+        string ns = model.RootNamespace;
+        string qualBase = Qualify(ns, baseObjectName);
+        string qualContext = Qualify(ns, contextName);
+        var package = model.Package;
+
+        var w = new CodeWriter();
+        w.WriteAutoGeneratedHeader("MinimalOop");
+        w.WriteLine($"namespace {ns};");
+        w.WriteLine();
+        w.OpenBlock($"public static partial class {model.FactoryName}");
+
+        // 1. Creation methods for concrete non-marker classes
+        foreach (var cls in package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            EmitCreateMethod(w, model, cls, qualContext);
+            w.WriteLine();
+        }
+
+        // 2. Partial hook declarations
+        EmitHookDeclarations(w, model, qualBase);
+        w.WriteLine();
+
+        // 3. Marker helpers
+        foreach (var cls in package.Classes)
+        {
+            if (!cls.IsMarker)
+            {
+                continue;
+            }
+
+            EmitMarkerHelpers(w, model, cls, qualBase);
+            w.WriteLine();
+        }
+
+        // 4. Reference helpers
+        foreach (var cls in package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            foreach (var reference in cls.References)
+            {
+                if (reference.IsContainment)
+                {
+                    EmitContainmentHelpers(w, model, cls, reference);
+                }
+                else if (reference.IsDerivedOpposite)
+                {
+                    EmitDerivedOppositeHelper(w, model, cls, reference);
+                }
+                else if (reference.Cardinality is ReferenceCardinality.One or ReferenceCardinality.ZeroOrOne)
+                {
+                    EmitSingleReferenceHelpers(w, model, cls, reference);
+                }
+                else
+                {
+                    EmitMultiReferenceHelpers(w, model, cls, reference);
+                }
+
+                w.WriteLine();
+            }
+        }
+
+        // 5. ValueRelation helpers
+        foreach (var cls in package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            foreach (var vrel in cls.ValueRelations)
+            {
+                EmitValueRelationHelpers(w, model, cls, vrel);
+                w.WriteLine();
+            }
+        }
+
+        // 6. Delete helpers
+        foreach (var cls in package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            string qualCls = Qualify(ns, cls.Name);
+            w.OpenBlock($"public static void Delete{cls.Name}({qualCls} target)");
+            w.WriteLine($"RequireAlive(target, nameof(target), {Escape(cls.Name)});");
+            w.WriteLine("DeleteObjectInternal(target);");
+            w.CloseBlock();
+            w.WriteLine();
+        }
+
+        // 7. Infrastructure helpers
+        w.OpenBlock($"internal static void DeleteObjectInternal({qualBase} obj)");
+        w.WriteLine("if (obj.IsDeleted) return;");
+        w.WriteLine("obj.IsDeleted = true;");
+        w.WriteLine("obj.DetachFromContainer();");
+        w.WriteLine("obj.CleanupOnDelete();");
+        w.WriteLine("obj.Context.Unregister(obj);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"private static void RequireAlive({qualBase}? obj, string paramName, string expectedClass)");
+        w.OpenBlock("if (obj is null || obj.IsDeleted)");
+        w.WriteLine("throw new global::System.ArgumentException($\"Se esperaba un objeto válido y vivo de tipo {expectedClass}.\", paramName);");
+        w.CloseBlock();
+        w.CloseBlock();
+
+        w.CloseBlock();
+        return w.ToString();
+    }
+
+    private static void EmitCreateMethod(CodeWriter w, IrModel model, IrClass cls, string qualContext)
+    {
+        string ns = model.RootNamespace;
+        string qualCls = Qualify(ns, cls.Name);
+        var requiredOneRefs = cls.References
+            .Where(r => !r.IsContainment && !r.IsDerivedOpposite && r.Cardinality == ReferenceCardinality.One)
+            .ToList();
+
+        var parameters = new List<string> { $"{qualContext} context" };
+        var ctorArgs = new List<string> { "context", "id" };
+        foreach (var attr in cls.EffectiveAttributes)
+        {
+            parameters.Add($"{attr.Type.CSharpTypeName} {attr.ParameterName}");
+            ctorArgs.Add(attr.ParameterName);
+        }
+        foreach (var oneRef in requiredOneRefs)
+        {
+            string pName = IrBuilder.ToCamelCaseParameter(oneRef.Name);
+            parameters.Add($"{Qualify(ns, oneRef.TargetClassName)} {pName}");
+            ctorArgs.Add(pName);
+        }
+
+        w.OpenBlock($"public static {qualCls} Create{cls.Name}({string.Join(", ", parameters)})");
+        w.WriteLine("global::System.ArgumentNullException.ThrowIfNull(context);");
+        foreach (var oneRef in requiredOneRefs)
+        {
+            string pName = IrBuilder.ToCamelCaseParameter(oneRef.Name);
+            w.WriteLine($"RequireAlive({pName}, nameof({pName}), {Escape(oneRef.TargetClassName)});");
+        }
+        w.WriteLine("int id = context.AllocateId();");
+        w.WriteLine($"var instance = new {qualCls}({string.Join(", ", ctorArgs)});");
+        w.WriteLine("context.Register(instance);");
+        foreach (var oneRef in requiredOneRefs)
+        {
+            string pName = IrBuilder.ToCamelCaseParameter(oneRef.Name);
+            string holderField = ResolveIncomingCollectionFieldOnTarget(model.Package, oneRef);
+            w.WriteLine($"{pName}.{holderField}.Add(instance);");
+        }
+        w.WriteLine($"On{cls.Name}Created(instance);");
+        w.WriteLine("return instance;");
+        w.CloseBlock();
+    }
+
+    private static void EmitHookDeclarations(CodeWriter w, IrModel model, string qualBase)
+    {
+        string ns = model.RootNamespace;
+        foreach (var cls in model.Package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            w.WriteLine($"static partial void On{cls.Name}Created({Qualify(ns, cls.Name)} instance);");
+        }
+
+        foreach (var cls in model.Package.Classes)
+        {
+            if (cls.IsAbstract || cls.IsMarker)
+            {
+                continue;
+            }
+
+            string ownerType = Qualify(ns, cls.Name);
+            foreach (var reference in cls.References)
+            {
+                if (reference.IsDerivedOpposite)
+                {
+                    continue;
+                }
+
+                string targetType = Qualify(ns, reference.TargetClassName);
+                if (reference.IsContainment)
+                {
+                    w.WriteLine($"static partial void OnBeforeAdd{cls.Name}{reference.Name}({ownerType} owner, {targetType} target, ref bool allow);");
+                    w.WriteLine($"static partial void OnAfterAdd{cls.Name}{reference.Name}({qualBase}? previousOwner, {ownerType} newOwner, {targetType} target);");
+                }
+                else if (reference.Cardinality is ReferenceCardinality.One or ReferenceCardinality.ZeroOrOne)
+                {
+                    w.WriteLine($"static partial void OnBeforeSet{cls.Name}{reference.Name}({ownerType} owner, {targetType} target, ref bool allow);");
+                    w.WriteLine($"static partial void OnAfterSet{cls.Name}{reference.Name}({ownerType} owner, {targetType} target);");
+                }
+                else
+                {
+                    w.WriteLine($"static partial void OnBeforeAdd{cls.Name}{reference.Name}({ownerType} owner, {targetType} target, ref bool allow);");
+                    w.WriteLine($"static partial void OnAfterAdd{cls.Name}{reference.Name}({ownerType} owner, {targetType} target);");
+                    w.WriteLine($"static partial void OnAfterRemove{cls.Name}{reference.Name}({ownerType} owner, {targetType} target);");
+                }
+            }
+        }
+    }
+
+    private static void EmitMarkerHelpers(CodeWriter w, IrModel model, IrClass marker, string qualBase)
+    {
+        string ns = model.RootNamespace;
+        if (marker.ApplicableConcreteClassNames.Count == 1)
+        {
+            string targetClassName = marker.ApplicableConcreteClassNames[0];
+            string targetType = Qualify(ns, targetClassName);
+
+            w.OpenBlock($"public static void Add{marker.Name}({targetType} target)");
+            w.WriteLine($"RequireAlive(target, nameof(target), {Escape(targetClassName)});");
+            w.WriteLine($"target.Is{marker.Name} = true;");
+            w.CloseBlock();
+            w.WriteLine();
+
+            w.OpenBlock($"public static void Remove{marker.Name}({targetType} target)");
+            w.WriteLine($"RequireAlive(target, nameof(target), {Escape(targetClassName)});");
+            w.WriteLine($"target.Is{marker.Name} = false;");
+            w.CloseBlock();
+            w.WriteLine();
+
+            w.OpenBlock($"public static bool Has{marker.Name}({targetType} target)");
+            w.WriteLine($"RequireAlive(target, nameof(target), {Escape(targetClassName)});");
+            w.WriteLine($"return target.Is{marker.Name};");
+            w.CloseBlock();
+            return;
+        }
+
+        // Multiple applicable concrete classes
+        w.OpenBlock($"public static void Add{marker.Name}({qualBase} target)");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(marker.Name)});");
+        EmitMarkerSwitch(w, ns, marker, "true", isSetter: true);
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static void Remove{marker.Name}({qualBase} target)");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(marker.Name)});");
+        EmitMarkerSwitch(w, ns, marker, "false", isSetter: true);
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static bool Has{marker.Name}({qualBase} target)");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(marker.Name)});");
+        EmitMarkerSwitch(w, ns, marker, "", isSetter: false);
+        w.CloseBlock();
+    }
+
+    private static void EmitMarkerSwitch(CodeWriter w, string ns, IrClass marker, string valueLiteral, bool isSetter)
+    {
+        for (int i = 0; i < marker.ApplicableConcreteClassNames.Count; i++)
+        {
+            string clsName = marker.ApplicableConcreteClassNames[i];
+            string prefix = i == 0 ? "if" : "else if";
+            w.OpenBlock($"{prefix} (target is {Qualify(ns, clsName)} typed_{i})");
+            if (isSetter)
+            {
+                w.WriteLine($"typed_{i}.Is{marker.Name} = {valueLiteral};");
+            }
+            else
+            {
+                w.WriteLine($"return typed_{i}.Is{marker.Name};");
+            }
+            w.CloseBlock();
+        }
+        w.OpenBlock("else");
+        w.WriteLine($"throw new global::System.ArgumentException({Escape($"El marcador {marker.Name} no aplica a este tipo de objeto.")}, nameof(target));");
+        w.CloseBlock();
+    }
+
+    private static void EmitContainmentHelpers(CodeWriter w, IrModel model, IrClass owner, IrReference reference)
+    {
+        string ns = model.RootNamespace;
+        string ownerType = Qualify(ns, owner.Name);
+        string targetType = Qualify(ns, reference.TargetClassName);
+        string methodSuffix = $"{owner.Name}{reference.Name}";
+        string fieldName = GetBackingFieldName(reference.Name);
+
+        w.OpenBlock($"public static void Add{methodSuffix}({ownerType} owner, {targetType} target)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        w.WriteLine("bool allow = true;");
+        w.WriteLine($"OnBeforeAdd{methodSuffix}(owner, target, ref allow);");
+        w.OpenBlock("if (!allow)");
+        w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede añadir el objeto {{target.Id}} a {owner.Name}.{reference.Name} en {{owner.Id}}: regla rechazada.\");");
+        w.CloseBlock();
+        w.WriteLine("var previousOwner = target.ContainerOwner;");
+        w.WriteLine("target.RemoveFromCurrentContainer?.Invoke();");
+        w.WriteLine($"owner.{fieldName}.Add(target);");
+        w.WriteLine("target.ContainerOwner = owner;");
+        w.WriteLine($"target.ContainmentTag = {Escape(reference.ContainmentTagName!)};");
+        w.WriteLine($"target.RemoveFromCurrentContainer = () => owner.{fieldName}.Remove(target);");
+        w.WriteLine($"OnAfterAdd{methodSuffix}(previousOwner, owner, target);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static global::System.Collections.Generic.List<{targetType}> Get{methodSuffix}({ownerType} owner)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"return new global::System.Collections.Generic.List<{targetType}>(owner.{fieldName});");
+        w.CloseBlock();
+    }
+
+    private static void EmitDerivedOppositeHelper(CodeWriter w, IrModel model, IrClass owner, IrReference reference)
+    {
+        string ns = model.RootNamespace;
+        string ownerType = Qualify(ns, owner.Name);
+        string targetType = Qualify(ns, reference.TargetClassName);
+        string fieldName = GetBackingFieldName(reference.Name);
+
+        w.OpenBlock($"public static global::System.Collections.Generic.List<{targetType}> Get{owner.Name}{reference.Name}({ownerType} owner)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"return new global::System.Collections.Generic.List<{targetType}>(owner.{fieldName});");
+        w.CloseBlock();
+    }
+
+    private static void EmitSingleReferenceHelpers(CodeWriter w, IrModel model, IrClass owner, IrReference reference)
+    {
+        string ns = model.RootNamespace;
+        string ownerType = Qualify(ns, owner.Name);
+        string targetType = Qualify(ns, reference.TargetClassName);
+        string methodSuffix = $"{owner.Name}{reference.Name}";
+        string targetHolderField = ResolveIncomingCollectionFieldOnTarget(model.Package, reference);
+
+        w.OpenBlock($"public static bool TrySet{methodSuffix}({ownerType} owner, {targetType} target)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        w.WriteLine("bool allow = true;");
+        w.WriteLine($"OnBeforeSet{methodSuffix}(owner, target, ref allow);");
+        w.OpenBlock("if (!allow)");
+        w.WriteLine("return false;");
+        w.CloseBlock();
+        if (reference.Cardinality == ReferenceCardinality.ZeroOrOne)
+        {
+            w.OpenBlock($"if (owner.{reference.Name} is not null)");
+            w.WriteLine($"owner.{reference.Name}.{targetHolderField}.Remove(owner);");
+            w.CloseBlock();
+        }
+        else
+        {
+            w.WriteLine($"owner.{reference.Name}.{targetHolderField}.Remove(owner);");
+        }
+        w.WriteLine($"owner.{reference.Name} = target;");
+        w.WriteLine($"target.{targetHolderField}.Add(owner);");
+        w.WriteLine($"OnAfterSet{methodSuffix}(owner, target);");
+        w.WriteLine("return true;");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static void Set{methodSuffix}({ownerType} owner, {targetType} target)");
+        w.OpenBlock($"if (!TrySet{methodSuffix}(owner, target))");
+        w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede asignar {owner.Name}.{reference.Name} para {{owner.Id}} -> {{target.Id}}.\");");
+        w.CloseBlock();
+        w.CloseBlock();
+        w.WriteLine();
+
+        if (reference.Cardinality == ReferenceCardinality.ZeroOrOne)
+        {
+            w.OpenBlock($"public static void Clear{methodSuffix}({ownerType} owner)");
+            w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+            w.OpenBlock($"if (owner.{reference.Name} is not null)");
+            w.WriteLine($"owner.{reference.Name}.{targetHolderField}.Remove(owner);");
+            w.WriteLine($"owner.{reference.Name} = null;");
+            w.CloseBlock();
+            w.CloseBlock();
+            w.WriteLine();
+        }
+
+        w.OpenBlock($"public static bool TryGet{methodSuffix}({ownerType} owner, out {targetType}? target)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        if (reference.Cardinality == ReferenceCardinality.ZeroOrOne)
+        {
+            w.OpenBlock($"if (owner.{reference.Name} is {{ IsDeleted: false }} current)");
+            w.WriteLine("target = current;");
+            w.WriteLine("return true;");
+            w.CloseBlock();
+            w.WriteLine("target = null;");
+            w.WriteLine("return false;");
+        }
+        else
+        {
+            w.WriteLine($"target = owner.{reference.Name};");
+            w.WriteLine("return !target.IsDeleted;");
+        }
+        w.CloseBlock();
+    }
+
+    private static void EmitMultiReferenceHelpers(CodeWriter w, IrModel model, IrClass owner, IrReference reference)
+    {
+        string ns = model.RootNamespace;
+        string ownerType = Qualify(ns, owner.Name);
+        string targetType = Qualify(ns, reference.TargetClassName);
+        string methodSuffix = $"{owner.Name}{reference.Name}";
+        string fieldName = GetBackingFieldName(reference.Name);
+        string targetHolderField = ResolveIncomingCollectionFieldOnTarget(model.Package, reference);
+
+        bool hasLinkAttrs = reference.LinkAttributes.Count > 0;
+        bool useUniqueDict = hasLinkAttrs && reference.IsUnique && !reference.IsOrdered;
+        string entryType = hasLinkAttrs ? Qualify(ns, GetLinkEntryName(owner.Name, reference.Name)) : targetType;
+
+        var explicitParams = reference.LinkAttributes.Where(la => la.SourceTargetAttributeId is null).ToList();
+        var signatureParams = new List<string> { $"{ownerType} owner", $"{targetType} target" };
+        var forwardArgs = new List<string> { "owner", "target" };
+        foreach (var la in explicitParams)
+        {
+            signatureParams.Add($"{la.Type.CSharpTypeName} {la.ParameterName}");
+            forwardArgs.Add(la.ParameterName);
+        }
+
+        string sig = string.Join(", ", signatureParams);
+        string fwd = string.Join(", ", forwardArgs);
+
+        w.WriteLine($"public static bool TryAdd{methodSuffix}({sig}) => TryAdd{methodSuffix}Internal({fwd}, out _);");
+        w.WriteLine();
+
+        w.OpenBlock($"public static void Add{methodSuffix}({sig})");
+        w.OpenBlock($"if (!TryAdd{methodSuffix}Internal({fwd}, out var failureReason))");
+        w.WriteLine("throw new global::System.InvalidOperationException(failureReason);");
+        w.CloseBlock();
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"private static bool TryAdd{methodSuffix}Internal({sig}, out string? failureReason)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        w.WriteLine("bool allow = true;");
+        w.WriteLine($"OnBeforeAdd{methodSuffix}(owner, target, ref allow);");
+        w.OpenBlock("if (!allow)");
+        w.WriteLine($"failureReason = $\"No se puede añadir el objeto {{target.Id}} a {owner.Name}.{reference.Name} en {{owner.Id}}: regla rechazada.\";");
+        w.WriteLine("return false;");
+        w.CloseBlock();
+
+        if (!hasLinkAttrs)
+        {
+            if (reference.IsUnique && !reference.IsOrdered)
+            {
+                w.WriteLine($"owner.{fieldName}.Add(target);");
+            }
+            else if (reference.IsUnique && reference.IsOrdered)
+            {
+                w.OpenBlock($"if (!owner.{fieldName}.Contains(target))");
+                w.WriteLine($"owner.{fieldName}.Add(target);");
+                w.CloseBlock();
+            }
+            else
+            {
+                w.WriteLine($"owner.{fieldName}.Add(target);");
+            }
+
+            w.WriteLine($"target.{targetHolderField}.Add(owner);");
+            w.WriteLine($"OnAfterAdd{methodSuffix}(owner, target);");
+            w.WriteLine("failureReason = null;");
+            w.WriteLine("return true;");
+            w.CloseBlock();
+        }
+        else
+        {
+            var attrValueExpr = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var la in reference.LinkAttributes)
+            {
+                if (la.SourceTargetAttributeId is null)
+                {
+                    attrValueExpr[la.Id] = la.ParameterName;
+                }
+                else
+                {
+                    string localVar = $"attr_{la.Name}";
+                    w.WriteLine($"var {localVar} = target.{la.SourceTargetAttributeName};");
+                    attrValueExpr[la.Id] = localVar;
+                }
+            }
+
+            string iterExpr = useUniqueDict ? $"owner.{fieldName}.Values" : $"owner.{fieldName}";
+            w.OpenBlock($"foreach (var existing in {iterExpr})");
+            if (reference.IsUnique)
+            {
+                w.OpenBlock("if (global::System.Object.ReferenceEquals(existing.Target, target))");
+                var eqChecks = reference.LinkAttributes.Select(la =>
+                    $"global::System.Collections.Generic.EqualityComparer<{la.Type.CSharpTypeName}>.Default.Equals(existing.{la.Name}, {attrValueExpr[la.Id]})");
+                w.OpenBlock($"if ({string.Join(" && ", eqChecks)})");
+                w.WriteLine("failureReason = null;");
+                w.WriteLine("return true;");
+                w.CloseBlock();
+                w.WriteLine($"failureReason = $\"El objeto {{target.Id}} ya está enlazado en {owner.Name}.{reference.Name} de {{owner.Id}} con atributos distintos; elimínalo antes de reasignar.\";");
+                w.WriteLine("return false;");
+                w.CloseBlock();
+            }
+
+            if (reference.UniqueByAttributes.Count > 0)
+            {
+                var uniqueChecks = reference.UniqueByAttributes.Select(la =>
+                    $"global::System.Collections.Generic.EqualityComparer<{la.Type.CSharpTypeName}>.Default.Equals(existing.{la.Name}, {attrValueExpr[la.Id]})");
+                w.OpenBlock($"if ({string.Join(" && ", uniqueChecks)})");
+                w.WriteLine($"failureReason = $\"Conflicto de unicidad (UniqueBy) en {owner.Name}.{reference.Name} de {{owner.Id}}.\";");
+                w.WriteLine("return false;");
+                w.CloseBlock();
+            }
+            w.CloseBlock();
+
+            var ctorArgs = new List<string> { "target" };
+            foreach (var la in reference.LinkAttributes)
+            {
+                ctorArgs.Add(attrValueExpr[la.Id]);
+            }
+
+            w.WriteLine($"var newLink = new {entryType}({string.Join(", ", ctorArgs)});");
+            if (useUniqueDict)
+            {
+                w.WriteLine($"owner.{fieldName}[target] = newLink;");
+            }
+            else
+            {
+                w.WriteLine($"owner.{fieldName}.Add(newLink);");
+            }
+            w.WriteLine($"target.{targetHolderField}.Add(owner);");
+            w.WriteLine($"OnAfterAdd{methodSuffix}(owner, target);");
+            w.WriteLine("failureReason = null;");
+            w.WriteLine("return true;");
+            w.CloseBlock();
+        }
+        w.WriteLine();
+
+        // Remove
+        w.OpenBlock($"public static bool Remove{methodSuffix}({ownerType} owner, {targetType} target)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        if (useUniqueDict)
+        {
+            w.WriteLine($"bool removed = owner.{fieldName}.Remove(target);");
+        }
+        else if (hasLinkAttrs)
+        {
+            w.WriteLine($"bool removed = owner.{fieldName}.RemoveAll(l => global::System.Object.ReferenceEquals(l.Target, target)) > 0;");
+        }
+        else
+        {
+            w.WriteLine($"bool removed = owner.{fieldName}.Remove(target);");
+        }
+        w.OpenBlock("if (removed)");
+        if (!reference.IsUnique)
+        {
+            // Keep target holder entry if another duplicate link still points to target
+            if (hasLinkAttrs)
+            {
+                w.OpenBlock($"if (!owner.{fieldName}.Exists(l => global::System.Object.ReferenceEquals(l.Target, target)))");
+                w.WriteLine($"target.{targetHolderField}.Remove(owner);");
+                w.CloseBlock();
+            }
+            else
+            {
+                w.OpenBlock($"if (!owner.{fieldName}.Contains(target))");
+                w.WriteLine($"target.{targetHolderField}.Remove(owner);");
+                w.CloseBlock();
+            }
+        }
+        else
+        {
+            w.WriteLine($"target.{targetHolderField}.Remove(owner);");
+        }
+        w.WriteLine($"OnAfterRemove{methodSuffix}(owner, target);");
+        w.CloseBlock();
+        w.WriteLine("return removed;");
+        w.CloseBlock();
+        w.WriteLine();
+
+        // Get
+        w.OpenBlock($"public static global::System.Collections.Generic.List<{entryType}> Get{methodSuffix}({ownerType} owner)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        string getIter = useUniqueDict ? $"owner.{fieldName}.Values" : $"owner.{fieldName}";
+        w.WriteLine($"return new global::System.Collections.Generic.List<{entryType}>({getIter});");
+        w.CloseBlock();
+        w.WriteLine();
+
+        // GetHolders
+        w.OpenBlock($"public static global::System.Collections.Generic.List<{ownerType}> Get{methodSuffix}Holders({targetType} target)");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        w.WriteLine($"return new global::System.Collections.Generic.List<{ownerType}>(target.{targetHolderField});");
+        w.CloseBlock();
+    }
+
+    private static void EmitValueRelationHelpers(CodeWriter w, IrModel model, IrClass owner, IrValueRelation vrel)
+    {
+        string ns = model.RootNamespace;
+        string ownerType = Qualify(ns, owner.Name);
+        string methodSuffix = $"{owner.Name}{vrel.Name}";
+        string fieldName = GetBackingFieldName(vrel.Name);
+        string keyType = vrel.KeyAttribute.Type.CSharpTypeName;
+        string entryType = Qualify(ns, GetValueRelationEntryName(owner.Name, vrel.Name));
+
+        w.OpenBlock($"public static void Set{methodSuffix}({ownerType} owner, in {entryType} entry)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"owner.{fieldName}[entry.{vrel.KeyAttribute.Name}] = entry;");
+        w.CloseBlock();
+        w.WriteLine();
+
+        var fieldParams = vrel.Attributes.Select(a => $"{a.Type.CSharpTypeName} {a.ParameterName}");
+        var ctorArgs = vrel.Attributes.Select(a => a.ParameterName);
+        w.OpenBlock($"public static void Set{methodSuffix}({ownerType} owner, {string.Join(", ", fieldParams)})");
+        w.WriteLine($"var entry = new {entryType}({string.Join(", ", ctorArgs)});");
+        w.WriteLine($"Set{methodSuffix}(owner, in entry);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static bool TryGet{methodSuffix}({ownerType} owner, {keyType} key, out {entryType} entry)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"return owner.{fieldName}.TryGetValue(key, out entry);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static bool Remove{methodSuffix}({ownerType} owner, {keyType} key)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"return owner.{fieldName}.Remove(key);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static global::System.Collections.Generic.List<{entryType}> Get{methodSuffix}({ownerType} owner)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"return new global::System.Collections.Generic.List<{entryType}>(owner.{fieldName}.Values);");
+        w.CloseBlock();
+    }
+
+    private static string ResolveIncomingCollectionFieldOnTarget(IrPackage package, IrReference reference)
+    {
+        if (reference.OppositeReferenceId is not null)
+        {
+            var targetCls = package.Classes.First(c => string.Equals(c.Id, reference.TargetClassId, StringComparison.Ordinal));
+            var opp = targetCls.References.FirstOrDefault(r =>
+                r.IsDerivedOpposite && string.Equals(r.Id, reference.OppositeReferenceId, StringComparison.Ordinal));
+            if (opp is not null)
+            {
+                return GetBackingFieldName(opp.Name);
+            }
+        }
+
+        return GetIncomingHolderFieldName(reference.OwnerClassName, reference.Name);
+    }
+
+    public static string GetBaseObjectName(string packageName) => $"{packageName}Object";
+
+    public static string GetContextName(string packageName) => $"{packageName}Context";
+
+    public static string GetLinkEntryName(string ownerClassName, string referenceName) => $"{ownerClassName}{referenceName}Link";
+
+    public static string GetValueRelationEntryName(string ownerClassName, string valueRelationName) => $"{ownerClassName}{valueRelationName}Entry";
+
+    private static string GetBackingFieldName(string memberName) =>
+        "_" + char.ToLowerInvariant(memberName[0]) + memberName[1..];
+
+    private static string GetIncomingHolderFieldName(string ownerClassName, string referenceName) =>
+        $"_incoming{ownerClassName}{referenceName}Holders";
+
+    private static string Qualify(string rootNamespace, string typeName) => $"global::{rootNamespace}.{typeName}";
+
+    private static string Escape(string value) => IrBuilder.EscapeCSharpStringLiteral(value);
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "target": "MinimalOop",
+  "files": [
+    "Classes/Character.g.cs",
+    "Classes/Equipment.g.cs",
+    "Classes/Guild.g.cs",
+    "Classes/Item.g.cs",
+    "Classes/NamedEntity.g.cs",
+    "Enums/EquipmentSlot.g.cs",
+    "Enums/ItemRarity.g.cs",
+    "InventoryContext.g.cs",
+    "InventoryFactory.g.cs",
+    "InventoryObject.g.cs",
+    "Relations/CharacterEquippedItemsLink.g.cs",
+    "Relations/CharacterInventoryStacksEntry.g.cs"
+  ]
+}

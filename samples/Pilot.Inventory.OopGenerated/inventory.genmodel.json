@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "modelPath": "../Pilot.Inventory/inventory.model.json",
+  "target": "MinimalOop",
+  "rootNamespace": "Pilot.Inventory.OopGenerated.Generated",
+  "outputDirectory": "Generated",
+  "factoryName": "InventoryFactory"
+}
