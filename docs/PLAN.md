@@ -2,7 +2,7 @@
 
 > **Estado del proyecto:** Plantilla renombrada a `GodotDsl` (`GodotDsl.sln` / `GodotDsl.csproj` con exclusión de `src/**`, `samples/**`, `tests/**`).  
 > **Entorno base del repositorio:** Godot `4.8` (.NET / C#), `net11.0` (SDK `11.0.101`, runtime `11.0.1`), `Friflo.Engine.ECS` `3.6.0` (incluyendo `.Generators` y `.Boost`).  
-> **Estado actual:** **Fase 1 cerrada (75 tests en verde: 55 `Modeling.Core.Tests` + 20 `Pilot.Inventory.Tests`)** — `Modeling.Core` completo (M2, serialización JSON determinista con LF, validación estricta de claves, opuestos y políticas de `Reference`). En curso: **Fase 2 — Paso 1 (`Runtime.Friflo`)**.
+> **Estado actual:** **Fase 2 en curso — Pasos 1 y 2 cerrados** (`Runtime.Friflo` + `IInventoryDriver` sobre versión manual; 105 tests en verde). Pendiente antes del Paso 3: fijar los 3 cambios del Gate y su línea base manual en `docs/`.
 
 ---
 

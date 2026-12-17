@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\samples\Pilot.Inventory\Pilot.Inventory.csproj" />
+    <ProjectReference Include="..\Pilot.Inventory.FunctionalTests\Pilot.Inventory.FunctionalTests.csproj" />
   </ItemGroup>
 
   <ItemGroup>
