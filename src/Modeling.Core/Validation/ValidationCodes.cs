@@ -35,6 +35,8 @@ public static class ValidationCodes
     public const string ReferenceUniqueByNotFound = "REFERENCE_UNIQUE_BY_NOT_FOUND";
     public const string ReferencePolicyRequiresLinkAttributes = "REFERENCE_POLICY_REQUIRES_LINK_ATTRIBUTES";
     public const string ReferenceOppositeConflictPolicyInvalid = "REFERENCE_OPPOSITE_CONFLICT_POLICY_INVALID";
+    public const string ReferenceReassignPolicyInvalid = "REFERENCE_REASSIGN_POLICY_INVALID";
+    public const string ReferenceLinkFeaturesNotAllowed = "REFERENCE_LINK_FEATURES_NOT_ALLOWED";
 
     public const string ValueRelationKeyAttributeNotFound = "VALUE_RELATION_KEY_ATTRIBUTE_NOT_FOUND";
     public const string ValueRelationAttributeHasComponentGroup = "VALUE_RELATION_ATTRIBUTE_HAS_COMPONENT_GROUP";

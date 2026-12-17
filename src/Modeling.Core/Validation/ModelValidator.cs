@@ -790,12 +790,28 @@ public sealed class ModelValidator
                         reference.Name);
                 }
             }
-            else if (reference.OppositeConflictPolicy is not null && reference.OppositeConflictPolicy != OppositeConflictPolicy.NotApplicable)
+            else if (reference.OppositeConflictPolicy != OppositeConflictPolicy.NotApplicable)
             {
                 AddError(
                     diagnostics,
                     ValidationCodes.ReferenceOppositeConflictPolicyInvalid,
-                    $"Reference '{reference.Name}' has multi-valued opposite '{resolvedOpposite.Name}' ({resolvedOpposite.Cardinality}); oppositeConflictPolicy '{reference.OppositeConflictPolicy}' is invalid (expected 'NotApplicable' or omitted).",
+                    $"Reference '{reference.Name}' has multi-valued opposite '{resolvedOpposite.Name}' ({resolvedOpposite.Cardinality}) and must explicitly specify oppositeConflictPolicy 'NotApplicable'.",
+                    reference.Id,
+                    "Reference",
+                    reference.Name);
+            }
+        }
+
+        // ReassignPolicy is only allowed on non-derived single-valued references (One / ZeroOrOne).
+        if (reference.ReassignPolicy is not null)
+        {
+            bool isSingleValued = reference.Cardinality is ReferenceCardinality.One or ReferenceCardinality.ZeroOrOne;
+            if (reference.IsDerivedOpposite || !isSingleValued)
+            {
+                AddError(
+                    diagnostics,
+                    ValidationCodes.ReferenceReassignPolicyInvalid,
+                    $"Reference '{reference.Name}' cannot declare reassignPolicy '{reference.ReassignPolicy}': reassignPolicy is only valid on non-derived references with cardinality One or ZeroOrOne.",
                     reference.Id,
                     "Reference",
                     reference.Name);
@@ -1017,8 +1033,27 @@ public sealed class ModelValidator
             }
         }
 
+        bool supportsLinkFeatures = !reference.IsContainment &&
+            !reference.IsDerivedOpposite &&
+            reference.Cardinality is ReferenceCardinality.ZeroOrMany or ReferenceCardinality.OneOrMany;
+
+        bool declaresLinkFeatures = reference.LinkAttributes is not null ||
+            reference.UniqueBy is not null ||
+            reference.DuplicateTargetPolicy is not null;
+
+        if (!supportsLinkFeatures && declaresLinkFeatures)
+        {
+            AddError(
+                diagnostics,
+                ValidationCodes.ReferenceLinkFeaturesNotAllowed,
+                $"Reference '{reference.Name}' cannot declare linkAttributes, uniqueBy, or duplicateTargetPolicy: in v1 they are only allowed on non-containment, non-derived references with cardinality ZeroOrMany or OneOrMany.",
+                reference.Id,
+                "Reference",
+                reference.Name);
+        }
+
         bool hasLinkAttributes = reference.LinkAttributes is { Count: > 0 };
-        if (!hasLinkAttributes && reference.DuplicateTargetPolicy is not null)
+        if (supportsLinkFeatures && !hasLinkAttributes && reference.DuplicateTargetPolicy is not null)
         {
             AddError(
                 diagnostics,
@@ -1031,7 +1066,7 @@ public sealed class ModelValidator
 
         if (reference.UniqueBy is not null)
         {
-            if (!hasLinkAttributes)
+            if (supportsLinkFeatures && !hasLinkAttributes)
             {
                 AddError(
                     diagnostics,
@@ -1041,7 +1076,7 @@ public sealed class ModelValidator
                     "Reference",
                     reference.Name);
             }
-            else
+            else if (hasLinkAttributes)
             {
                 var seenUniqueIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var uniqueLinkAttrId in reference.UniqueBy)

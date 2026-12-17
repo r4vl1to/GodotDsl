@@ -606,24 +606,101 @@ public class ModelValidatorTests
     public void ReferenceDuplicateTargetPolicy_WithoutLinkAttributes_ReportsError()
     {
         var doc = LoadValidInventoryModel();
-        var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
-        charGuild.DuplicateTargetPolicy = DuplicateTargetPolicy.RejectIfLinkAttributesDiffer;
+        var equipped = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_equipped_items");
+        equipped.LinkAttributes = null;
+        equipped.UniqueBy = null;
+        equipped.DuplicateTargetPolicy = DuplicateTargetPolicy.RejectIfLinkAttributesDiffer;
 
         var result = _validator.Validate(doc);
 
-        AssertSingleError(result, ValidationCodes.ReferencePolicyRequiresLinkAttributes, "ref_character_guild");
+        AssertSingleError(result, ValidationCodes.ReferencePolicyRequiresLinkAttributes, "ref_character_equipped_items");
     }
 
     [Fact]
     public void ReferenceUniqueBy_WithoutLinkAttributes_ReportsError()
     {
         var doc = LoadValidInventoryModel();
-        var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
-        charGuild.UniqueBy = ["lattr_anything"];
+        var equipped = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_equipped_items");
+        equipped.LinkAttributes = null;
+        equipped.DuplicateTargetPolicy = null;
+        equipped.UniqueBy = ["lattr_anything"];
 
         var result = _validator.Validate(doc);
 
-        AssertSingleError(result, ValidationCodes.ReferencePolicyRequiresLinkAttributes, "ref_character_guild");
+        AssertSingleError(result, ValidationCodes.ReferencePolicyRequiresLinkAttributes, "ref_character_equipped_items");
+    }
+
+    [Fact]
+    public void ReferenceReassignPolicy_OnMultiValuedReference_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        var equipped = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_equipped_items");
+        equipped.ReassignPolicy = ReassignPolicy.Replace;
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceReassignPolicyInvalid, "ref_character_equipped_items");
+    }
+
+    [Fact]
+    public void ReferenceReassignPolicy_OnDerivedOpposite_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        var guildMembers = doc.Package.FindClass("cls_guild")!.References.Single(r => r.Id == "ref_guild_members");
+        guildMembers.Cardinality = ReferenceCardinality.ZeroOrOne;
+        guildMembers.ReassignPolicy = ReassignPolicy.Replace;
+
+        var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
+        charGuild.OppositeConflictPolicy = OppositeConflictPolicy.Reject;
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceReassignPolicyInvalid, "ref_guild_members");
+    }
+
+    [Fact]
+    public void ReferenceLinkFeatures_OnSingleValuedReference_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
+        charGuild.LinkAttributes =
+        [
+            new LinkAttributeDefinition
+            {
+                Id = "lattr_guild_rank",
+                Name = "Rank",
+                TypeId = "dt_int32",
+                SerializationKey = "rank"
+            }
+        ];
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceLinkFeaturesNotAllowed, "ref_character_guild");
+    }
+
+    [Fact]
+    public void ReferenceLinkFeatures_OnContainmentReference_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        var backpack = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_backpack_items");
+        backpack.DuplicateTargetPolicy = DuplicateTargetPolicy.RejectIfLinkAttributesDiffer;
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceLinkFeaturesNotAllowed, "ref_character_backpack_items");
+    }
+
+    [Fact]
+    public void ReferenceLinkFeatures_OnDerivedOpposite_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        var guildMembers = doc.Package.FindClass("cls_guild")!.References.Single(r => r.Id == "ref_guild_members");
+        guildMembers.UniqueBy = ["lattr_anything"];
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceLinkFeaturesNotAllowed, "ref_guild_members");
     }
 
     [Fact]
@@ -657,6 +734,19 @@ public class ModelValidatorTests
         // ref_character_guild's opposite (ref_guild_members) is ZeroOrMany, so Reject is incoherent
         var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
         charGuild.OppositeConflictPolicy = OppositeConflictPolicy.Reject;
+
+        var result = _validator.Validate(doc);
+
+        AssertSingleError(result, ValidationCodes.ReferenceOppositeConflictPolicyInvalid, "ref_character_guild");
+    }
+
+    [Fact]
+    public void ReferenceOppositeConflictPolicy_NullWithMultiValuedOpposite_ReportsError()
+    {
+        var doc = LoadValidInventoryModel();
+        // Non-derived reference with multi-valued opposite must explicitly specify NotApplicable
+        var charGuild = doc.Package.FindClass("cls_character")!.References.Single(r => r.Id == "ref_character_guild");
+        charGuild.OppositeConflictPolicy = null;
 
         var result = _validator.Validate(doc);
 
