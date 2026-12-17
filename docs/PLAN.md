@@ -2,7 +2,7 @@
 
 > **Estado del proyecto:** Plantilla renombrada a `GodotDsl` (`GodotDsl.sln` / `GodotDsl.csproj` con exclusión de `src/**`, `samples/**`, `tests/**`).  
 > **Entorno base del repositorio:** Godot `4.8` (.NET / C#), `net11.0` (SDK `11.0.101`, runtime `11.0.1`), `Friflo.Engine.ECS` `3.6.0` (incluyendo `.Generators` y `.Boost`).  
-> **Estado actual:** **Fase 2 en curso — Pasos 1 y 2 cerrados** (`Runtime.Friflo` + `IInventoryDriver` sobre versión manual; 105 tests en verde). Pendiente antes del Paso 3: fijar los 3 cambios del Gate y su línea base manual en `docs/`.
+> **Estado actual:** **Fase 2 en curso — Pasos 1 y 2 cerrados** (`Runtime.Friflo` + `IInventoryDriver` sobre versión manual; 105 tests en verde). En curso: **Paso 3 (`Modeling.Generation`: IR agnóstico, generador ECS y manifiesto estricto)**.
 
 ---
 
@@ -143,7 +143,7 @@ Generar **Friflo ECS** y una **variante OOP mínima** ya desde la **Fase 2** gar
   - **Orden de ejecución Fase 2:** (1) `Runtime.Friflo` → (2) `IInventoryDriver` sobre manual → (3) `Modeling.Generation` (IR agnóstico + generador ECS + manifiesto estricto + punto de extensión `IProfileValidator`) → (4) variante OOP mínima → (5) `Modeling.Cli` (sin dependencias externas) + reglas del perfil Friflo → (6) Evaluación del Gate.
   - **Alcance del generador (Paso 3):** 1 archivo `*.g.cs` por artefacto, nombres C# regulares derivados del modelo (sin singularización heurística), proyecto generado separado del piloto manual, e implementación **solo** de las características M2 usadas por el piloto y los 3 cambios del Gate; cualquier característica M2 fuera de ese subconjunto falla explícitamente con error claro de "no soportado" sin emitir código parcial.
   - **Variante OOP mínima (Paso 4):** `ComponentGroup` aplanados como propiedades, clases marcadoras (`IsMarker`) mutables en runtime en las clases aplicables, y sin serialización M0 en Fase 2.
-  - **Línea base del Gate (antes del Paso 3):** fijar en `docs/` los 3 cambios concretos del Gate y el criterio de conteo (`model.json + Manual/*.cs`, sin `*.g.cs` ni tests, medido con `git diff --numstat`, comparando solo ECS); verificar/solicitar las cifras manuales antes de iniciar el Paso 3.
+  - **Evaluación cualitativa de cierre de Fase 2 (Gate):** sin línea base numérica ni ramas de medición; al terminar la Fase 2 el usuario aplicará los 3 cambios con el generador y decidirá cualitativamente si pasar a Fase 3, manteniendo como requisitos duros: `0` ediciones en `*.g.cs`, todos los tests en verde y compatibilidad de carga con `pilot-save-v0.json`.
 
 ### Decisiones arquitectónicas clave
 1. **El editor no usa ECS internamente.**
@@ -159,29 +159,30 @@ Generar **Friflo ECS** y una **variante OOP mínima** ya desde la **Fase 2** gar
 1. **Fase 0 cerrada + `inventory.model.json` redactado:** piloto en consola, suite de 20 tests xUnit + fixture congelado `pilot-save-v0.json`, diagnóstico `IRelation` y `Enum` en `EntitySerializer`, `[ComponentKey]`/`[TagName]`/`[Serialize]` en componentes/tags/relaciones, contención con tags, regla de equipamiento y unicidad de slot sin movimiento silencioso, validación de tipos en helpers, `.NET 11` nativo, ejecución en `Godot 4.8 --headless` y `samples/Pilot.Inventory/inventory.model.json` validado.
 2. **Fase 1 (`Modeling.Core` mínimo):** metamodelo M2, serialización JSON y validación sobre `inventory.model.json` (sin `Modeling.Edit`).
 3. **Fase 2 (`Modeling.Generation` + `Modeling.Cli` + `Runtime.Friflo`):** generador en C# puro (Friflo ECS + **variante OOP mínima** + manifiesto estricto + adaptador obligatorio en dos pasadas), fachada `IInventoryDriver` sin tipos de Friflo y tests de forward references.
-4. **Punto de decisión (Gate):** evaluar los criterios medibles de partida antes de construir `Modeling.Edit` y el editor visual.
+4. **Punto de decisión (Gate):** evaluación cualitativa tras aplicar los 3 cambios con el generador y verificar los requisitos obligatorios antes de construir `Modeling.Edit` y el editor visual.
 
 ### Criterios del Gate (final de Fase 2)
-Se aplican **tres cambios idénticos** sobre la versión manual y la generada:
+Al finalizar la Fase 2 se aplican **tres cambios con el generador** y se realiza una **evaluación cualitativa** (sin línea base manual ni mediciones cronometradas) para decidir si continuar a Fase 3:
 1. Añadir una clase con **2 referencias**.
-2. Renombrar un atributo manteniendo compatibilidad con partidas antiguas.
+2. Renombrar un atributo manteniendo compatibilidad con partidas antiguas (`pilot-save-v0.json`).
 3. Añadir una relación con restricción de unicidad (`UniqueBy`).
 
-| Criterio (umbrales de partida, no estándares) | Para continuar a Fase 3 |
-|---|---|
-| **Líneas manuales escritas** | ≤ 30 % de la versión a mano |
-| **Tiempo total** | ≤ 50 % de la versión a mano |
-| **Ediciones manuales en `*.g.cs`** | Ninguna (`0`) |
-| **Suite funcional (`IInventoryDriver` ECS y OOP) y partidas antiguas** | Todo pasa (`0` fallos) |
+**Requisitos obligatorios para pasar a Fase 3:**
 
-- **Regla de parada:** si falla cualquiera de los 4 criterios, **no** se empieza la Fase 3; se corrige el generador **una vez** y se repite la prueba. Si vuelve a fallar, se para o se replantea el proyecto.
+| Requisito | Criterio |
+|---|---|
+| **Ediciones manuales en `*.g.cs`** | Ninguna (`0`) |
+| **Suite de tests (`IInventoryDriver` ECS y OOP + unitarios + contrato)** | Todos los tests en verde (`0` fallos) |
+| **Partidas antiguas (`Fixtures/pilot-save-v0.json`)** | Sigue cargando íntegro sin modificar el fixture |
+| **Decisión cualitativa del usuario** | Valoración directa tras ejecutar los 3 cambios con el generador |
+
 - **Evaluación separada para el editor visual (`GraphEdit`):** responder explícitamente *"¿qué ha costado realmente al editar el JSON con esquema?"*. Si el único problema es visualizar el modelo, añadir antes exportación a **Mermaid** desde `Modeling.Cli` (mucho más barato que construir un editor visual completo en Godot).
 
 | Fase | Nombre | Resultado esperado | Criterio de cierre medible | Est. |
 |---|---|---|---|---|
 | **0** | **Piloto** *(cerrada)* | Inventario a mano en Friflo + suite xUnit + Godot 4.8 + `.NET 11` + `inventory.model.json` + `pilot-save-v0.json` | `IRelation`, `Enum`, `[ComponentKey]`/`[TagName]`/`[Serialize]`, contención con tags, cascada, regla de equipamiento, unicidad de slot, `.NET 11`, 20 tests, Godot headless e `inventory.model.json` verificados | 1 sem |
 | **1** | **Núcleo mínimo** *(cerrada)* | `Modeling.Core` (M2 completo, carga/guardado de `inventory.model.json`, validación estricta) | Roundtrip JSON sin pérdida + rechazo de listas simples + todas las reglas de validación probadas en consola (55 tests) | 1–2 sem |
-| **2** | **Generador + CLI** | C# puro (`Modeling.Generation` + `Modeling.Cli` + `Runtime.Friflo`): Friflo ECS + OOP mínima + manifiesto estricto | **Gate:** supera los 4 umbrales (`≤ 30 %` líneas, `≤ 50 %` tiempo, `0` ediciones en `*.g.cs`, suite vía `IInventoryDriver` + partidas antiguas + forward references en verde) | 2–3 sem |
+| **2** | **Generador + CLI** | C# puro (`Modeling.Generation` + `Modeling.Cli` + `Runtime.Friflo`): Friflo ECS + OOP mínima + manifiesto estricto | **Gate:** `0` ediciones en `*.g.cs`, todos los tests (`IInventoryDriver` ECS y OOP + forward references) en verde, `pilot-save-v0.json` sigue cargando y aprobación cualitativa tras los 3 cambios | 2–3 sem |
 | **3** | **Edit + Editor** *(tras Gate)* | `Modeling.Edit` (`CompoundCommand`, layout sync, Observer) + `GodotDsl` (`GraphEdit`, inspector, errores) | Creas el piloto entero desde la UI y haces Undo/Redo de borrados en cascada sin nodos huérfanos | 6–10 sem |
 | **4a** | **Puente Godot (lectura)** | **Proceso hijo aislado (IPC/JSON)** + inspector runtime **solo lectura** de M0 | Ves entidades, componentes, relaciones y tags vivos en ejecución sin tumbar el editor si el código generado falla | 2–3 sem |
 | **4b** | **Puente Godot (edición)** | Edición en vivo sobre el proceso hijo aislado (después de validar 4a) | Editas componentes en runtime con seguridad sobre el proceso hijo aislado | 1–2 sem |
