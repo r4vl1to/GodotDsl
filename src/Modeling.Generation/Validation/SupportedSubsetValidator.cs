@@ -290,16 +290,6 @@ public static class SupportedSubsetValidator
                     "Reference",
                     reference.Name);
             }
-
-            if (target == GenerationTarget.FrifloEcs && (!reference.IsUnique || reference.IsOrdered))
-            {
-                AddUnsupported(
-                    diagnostics,
-                    $"Reference '{owner.Name}.{reference.Name}' requires IsUnique={reference.IsUnique}, IsOrdered={reference.IsOrdered}, which is not supported by Friflo ILinkRelation (always unique and unordered).",
-                    reference.Id,
-                    "Reference",
-                    reference.Name);
-            }
         }
     }
 

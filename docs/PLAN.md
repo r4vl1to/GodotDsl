@@ -2,7 +2,7 @@
 
 > **Estado del proyecto:** Plantilla renombrada a `GodotDsl` (`GodotDsl.sln` / `GodotDsl.csproj` con exclusión de `src/**`, `samples/**`, `tests/**`).  
 > **Entorno base del repositorio:** Godot `4.8` (.NET / C#), `net11.0` (SDK `11.0.101`, runtime `11.0.1`), `Friflo.Engine.ECS` `3.6.0` (incluyendo `.Generators` y `.Boost`).  
-> **Estado actual:** **Fase 2 en curso — Pasos 1 a 4 cerrados** (`Runtime.Friflo` + `IInventoryDriver` + `Modeling.Generation` Friflo ECS y OOP mínima sobre el mismo IR; 141 tests en verde). Siguiente paso: **Paso 5 (`Modeling.Cli` y reglas del perfil Friflo)**.
+> **Estado actual:** **Fase 2 en curso — Pasos 1 a 5 cerrados** (`Runtime.Friflo` + `IInventoryDriver` + `Modeling.Generation` Friflo ECS/OOP + `Modeling.Cli` y perfil Friflo; 150 tests en verde). Siguiente paso: **Paso 6 (evaluación cualitativa del Gate con los 3 cambios)**.
 
 ---
 

@@ -4,6 +4,7 @@ using Modeling.Generation.Config;
 using Modeling.Generation.Emitters;
 using Modeling.Generation.Ir;
 using Modeling.Generation.Output;
+using Modeling.Generation.Profiles;
 using Modeling.Generation.Validation;
 
 namespace Modeling.Generation;
@@ -15,7 +16,7 @@ public sealed class ModelGenerationPipeline
     private readonly List<IProfileValidator> _profileValidators = [];
 
     public ModelGenerationPipeline()
-        : this([new FrifloEcsCodeGenerator(), new OopCodeGenerator()], [])
+        : this([new FrifloEcsCodeGenerator(), new OopCodeGenerator()], [new FrifloProfileValidator()])
     {
     }
 

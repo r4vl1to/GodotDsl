@@ -6,6 +6,7 @@ using Modeling.Generation;
 using Modeling.Generation.Config;
 using Modeling.Generation.Emitters;
 using Modeling.Generation.Output;
+using Modeling.Generation.Profiles;
 using Modeling.Generation.Validation;
 using Xunit;
 
@@ -318,7 +319,7 @@ public sealed class FrifloGeneratorAndManifestTests
         var r5 = pipeline.GenerateInMemory(m5, genModel);
         Assert.False(r5.Succeeded);
         Assert.Empty(r5.Files);
-        Assert.Contains(r5.Errors, e => e.Code == GenerationValidationCodes.UnsupportedFeature);
+        Assert.Contains(r5.Errors, e => e.Code == FrifloProfileValidationCodes.LinkRelationSemanticsUnsupported);
 
         // 6. Containment with DeletePolicy.Orphan
         var m6 = LoadPilotModel();

@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modeling.Core\Modeling.Core.csproj" />
     <ProjectReference Include="..\..\src\Modeling.Generation\Modeling.Generation.csproj" />
+    <ProjectReference Include="..\..\src\Modeling.Cli\Modeling.Cli.csproj" />
     <ProjectReference Include="..\..\src\Runtime.Friflo\Runtime.Friflo.csproj" />
     <ProjectReference Include="..\..\samples\Pilot.Inventory.EcsGenerated\Pilot.Inventory.EcsGenerated.csproj" />
     <ProjectReference Include="..\..\samples\Pilot.Inventory.OopGenerated\Pilot.Inventory.OopGenerated.csproj" />
