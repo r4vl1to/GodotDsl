@@ -1,0 +1,97 @@
+[{
+    "id": 1,
+    "components": {
+        "inv.identity": {"code":"g_rangers","display_name":"Rangers del Norte"},
+        "inv.guild_info": {"max_members":50}
+    },
+    "tags": [
+        "inv.tag.guild"
+    ]
+},{
+    "id": 2,
+    "children": [
+        4,
+        5,
+        6,
+        7
+    ],
+    "components": {
+        "inv.guild_member_link": {"guild":1},
+        "inv.identity": {"code":"c_aria","display_name":"Aria"},
+        "inv.character_stats": {"level":5,"max_weight":100,"gold":275},
+        "inv.equipped_item_link": [{"item":5,"slot":"MainHand"},{"item":6,"slot":"OffHand"}],
+        "inv.inventory_stack": [{"item_code":"potion_small","quantity":2},{"item_code":"arrow_iron","quantity":20}]
+    },
+    "tags": [
+        "inv.tag.character",
+        "inv.tag.quest_bound"
+    ]
+},{
+    "id": 3,
+    "children": [
+        8
+    ],
+    "components": {
+        "inv.guild_member_link": {"guild":1},
+        "inv.identity": {"code":"c_bram","display_name":"Bram"},
+        "inv.character_stats": {"level":3,"max_weight":80,"gold":50},
+        "inv.inventory_stack": [{"item_code":"potion_small","quantity":2},{"item_code":"arrow_iron","quantity":12}]
+    },
+    "tags": [
+        "inv.tag.character"
+    ]
+},{
+    "id": 4,
+    "components": {
+        "inv.identity": {"code":"i_torch","display_name":"Antorcha"},
+        "inv.item_data": {"rarity":"Common","weight":2,"value":5}
+    },
+    "tags": [
+        "inv.tag.item",
+        "inv.tag.backpack_item"
+    ]
+},{
+    "id": 5,
+    "components": {
+        "inv.identity": {"code":"eq_steel_sword","display_name":"Espada de Acero"},
+        "inv.item_data": {"rarity":"Rare","weight":6,"value":180},
+        "inv.equipment_stats": {"slot":"MainHand","attack_bonus":18,"defense_bonus":2}
+    },
+    "tags": [
+        "inv.tag.item",
+        "inv.tag.equipment",
+        "inv.tag.backpack_item"
+    ]
+},{
+    "id": 6,
+    "components": {
+        "inv.identity": {"code":"eq_oak_shield","display_name":"Escudo de Roble"},
+        "inv.item_data": {"rarity":"Uncommon","weight":8,"value":95},
+        "inv.equipment_stats": {"slot":"OffHand","attack_bonus":1,"defense_bonus":12}
+    },
+    "tags": [
+        "inv.tag.item",
+        "inv.tag.equipment",
+        "inv.tag.backpack_item"
+    ]
+},{
+    "id": 7,
+    "components": {
+        "inv.identity": {"code":"i_gold_ingot","display_name":"Lingote del Banco"},
+        "inv.item_data": {"rarity":"Rare","weight":25,"value":300}
+    },
+    "tags": [
+        "inv.tag.item",
+        "inv.tag.bank_item"
+    ]
+},{
+    "id": 8,
+    "components": {
+        "inv.identity": {"code":"i_ally_relic","display_name":"Reliquia de Bram"},
+        "inv.item_data": {"rarity":"Epic","weight":4,"value":420}
+    },
+    "tags": [
+        "inv.tag.item",
+        "inv.tag.bank_item"
+    ]
+}]

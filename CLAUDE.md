@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Plantilla Godot 4.8 (.NET 10, C#) con ECS Friflo.Engine.ECS 3.6.0. Genérica: no asumas 2D ni 3D.
+Plantilla Godot 4.8 (.NET 11, C#) con ECS Friflo.Engine.ECS 3.6.0. Genérica: no asumas 2D ni 3D.
 Lee [README.md](README.md) para el diseño, el orden de ejecución y los fragmentos de uso.
 
 ## Comandos

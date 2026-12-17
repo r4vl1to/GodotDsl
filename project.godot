@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="CSharp_Template"
+config/name="godot_dsl"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -25,7 +25,7 @@ window/stretch/aspect="expand"
 
 [dotnet]
 
-project/assembly_name="CSharp_Template"
+project/assembly_name="GodotDsl"
 
 [gui]
 

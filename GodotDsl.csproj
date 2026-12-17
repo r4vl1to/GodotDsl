@@ -1,8 +1,9 @@
 <Project Sdk="Godot.NET.Sdk/4.8.0">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Game</RootNamespace>
+    <DefaultItemExcludes>$(DefaultItemExcludes);src/**;samples/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
@@ -12,7 +13,7 @@
     <PackageReference Include="Friflo.Engine.ECS.Boost" Version="3.6.0" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Las plantillas de Godot contienen marcadores (_CLASS_, _BASE_) y no deben compilarse. -->
-    <Compile Remove="script_templates/**" />
+    <!-- Las plantillas de Godot y los subproyectos .NET separados no deben compilarse aquí. -->
+    <Compile Remove="script_templates/**;src/**;samples/**;tests/**" />
   </ItemGroup>
 </Project>
