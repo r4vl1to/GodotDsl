@@ -2,7 +2,7 @@
 
 > **Estado del proyecto:** Plantilla renombrada a `GodotDsl` (`GodotDsl.sln` / `GodotDsl.csproj` con exclusión de `src/**`, `samples/**`, `tests/**`).  
 > **Entorno base del repositorio:** Godot `4.8` (.NET / C#), `net11.0` (SDK `11.0.101`, runtime `11.0.1`), `Friflo.Engine.ECS` `3.6.0` (incluyendo `.Generators` y `.Boost`).  
-> **Estado actual:** **Fase 2 en curso — Pasos 1 y 2 cerrados** (`Runtime.Friflo` + `IInventoryDriver` sobre versión manual; 105 tests en verde). En curso: **Paso 3 (`Modeling.Generation`: IR agnóstico, generador ECS y manifiesto estricto)**.
+> **Estado actual:** **Fase 2 en curso — Pasos 1, 2 y 3 cerrados** (`Runtime.Friflo` + `IInventoryDriver` + `Modeling.Generation` IR/ECS/manifiesto estricto; 126 tests en verde). Siguiente paso: **Paso 4 (variante OOP mínima)**.
 
 ---
 

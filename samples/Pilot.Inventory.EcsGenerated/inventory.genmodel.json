@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "modelPath": "../Pilot.Inventory/inventory.model.json",
+  "target": "FrifloEcs",
+  "rootNamespace": "Pilot.Inventory.EcsGenerated.Generated",
+  "outputDirectory": "Generated",
+  "factoryName": "InventoryFactory",
+  "emitDebugDeleteGuard": true
+}
