@@ -12,6 +12,17 @@ public class ModelSerializationTests
 {
     public static string GetInventoryModelPath()
     {
+        string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "inventory-model-v0.json");
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException($"Could not locate frozen fixture at '{path}'.");
+        }
+
+        return path;
+    }
+
+    public static string GetLiveInventoryModelPath()
+    {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
@@ -24,7 +35,7 @@ public class ModelSerializationTests
             dir = dir.Parent;
         }
 
-        throw new FileNotFoundException("Could not locate samples/Pilot.Inventory/inventory.model.json from test output directory.");
+        throw new FileNotFoundException("Could not locate live samples/Pilot.Inventory/inventory.model.json.");
     }
 
     [Fact]
@@ -39,12 +50,12 @@ public class ModelSerializationTests
         Assert.True(validation.IsValid, string.Join("\n", validation.Diagnostics));
         Assert.Empty(validation.Warnings);
 
-        // Verify key M2 elements loaded without loss.
+        // Verify key M2 elements loaded without loss from frozen v0 fixture.
         Assert.Equal(1, loaded.SchemaVersion);
         Assert.Equal("pkg_inventory", loaded.Package.Id);
         Assert.Equal(2, loaded.Package.DataTypes.Count);
         Assert.Equal(2, loaded.Package.Enums.Count);
-        Assert.True(loaded.Package.Classes.Count >= 6);
+        Assert.Equal(6, loaded.Package.Classes.Count);
 
         var questBound = loaded.Package.FindClass("cls_quest_bound");
         Assert.NotNull(questBound);
@@ -81,6 +92,24 @@ public class ModelSerializationTests
         var reloaded = ModelSerializer.Deserialize(serialized1);
         string serialized2 = ModelSerializer.Serialize(reloaded);
         Assert.Equal(serialized1, serialized2);
+    }
+
+    [Fact]
+    public void LiveInventoryModel_LoadsValidatesAndRoundtripsDeterministically()
+    {
+        string path = GetLiveInventoryModelPath();
+        string originalText = File.ReadAllText(path, Encoding.UTF8);
+
+        var loaded = ModelSerializer.LoadFromFile(path);
+        var validation = new ModelValidator().Validate(loaded);
+
+        Assert.True(validation.IsValid, string.Join("\n", validation.Diagnostics));
+        Assert.Empty(validation.Warnings);
+
+        string serialized = ModelSerializer.Serialize(loaded);
+        Assert.DoesNotContain("\r", serialized);
+        Assert.EndsWith("\n", serialized);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(originalText), JsonNode.Parse(serialized)));
     }
 
     [Fact]

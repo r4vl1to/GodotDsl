@@ -662,17 +662,20 @@ public sealed class OopCodeGenerator : ICodeGenerator
             .ToList();
 
         var parameters = new List<string> { $"{qualContext} context" };
+        ParameterDefaultHelper.AppendCreateParameters(
+            parameters,
+            cls.EffectiveAttributes,
+            requiredOneRefs,
+            oneRef => $"{Qualify(ns, oneRef.TargetClassName)} {IrBuilder.ToCamelCaseParameter(oneRef.Name)}");
+
         var ctorArgs = new List<string> { "context", "id" };
         foreach (var attr in cls.EffectiveAttributes)
         {
-            parameters.Add($"{attr.Type.CSharpTypeName} {attr.ParameterName}");
             ctorArgs.Add(attr.ParameterName);
         }
         foreach (var oneRef in requiredOneRefs)
         {
-            string pName = IrBuilder.ToCamelCaseParameter(oneRef.Name);
-            parameters.Add($"{Qualify(ns, oneRef.TargetClassName)} {pName}");
-            ctorArgs.Add(pName);
+            ctorArgs.Add(IrBuilder.ToCamelCaseParameter(oneRef.Name));
         }
 
         w.OpenBlock($"public static {qualCls} Create{cls.Name}({string.Join(", ", parameters)})");

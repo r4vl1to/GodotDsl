@@ -8,7 +8,7 @@ namespace Pilot.Inventory.OopGenerated.Generated;
 
 public partial class Guild : global::Pilot.Inventory.OopGenerated.Generated.NamedEntity
 {
-    internal Guild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int maxMembers, string? motto)
+    internal Guild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int maxMembers, string motto)
         : base(context, id, code, displayName)
     {
         MaxMembers = maxMembers;
@@ -16,7 +16,7 @@ public partial class Guild : global::Pilot.Inventory.OopGenerated.Generated.Name
     }
 
     public int MaxMembers { get; set; }
-    public string? Motto { get; set; }
+    public string Motto { get; set; }
 
     internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Character> _members = new();
     public global::System.Collections.Generic.IReadOnlyCollection<global::Pilot.Inventory.OopGenerated.Generated.Character> Members => _members;

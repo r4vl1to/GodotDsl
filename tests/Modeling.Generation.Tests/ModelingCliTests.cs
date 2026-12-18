@@ -60,10 +60,13 @@ public sealed class ModelingCliTests
         Assert.Equal(CliApplication.ExitOk, oopGen.ExitCode);
     }
 
+    private static string GetFrozenModelFixturePath() =>
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "inventory-model-v0.json");
+
     [Fact]
     public void Generate_WithExplicitFlags_WritesFilesAndManifest_ForBothTargets()
     {
-        string modelPath = Path.Combine(GetRepoRoot(), "samples", "Pilot.Inventory", "inventory.model.json");
+        string modelPath = GetFrozenModelFixturePath();
         string tempRoot = Path.Combine(Path.GetTempPath(), $"godotdsl-cli-gen-{Guid.NewGuid():N}");
         string ecsOut = Path.Combine(tempRoot, "ecs");
         string oopOut = Path.Combine(tempRoot, "oop");
@@ -109,8 +112,7 @@ public sealed class ModelingCliTests
             Directory.CreateDirectory(tempRoot);
 
             // Invalid model: IsCollection = true
-            var invalidModel = ModelSerializer.LoadFromFile(
-                Path.Combine(GetRepoRoot(), "samples", "Pilot.Inventory", "inventory.model.json"));
+            var invalidModel = ModelSerializer.LoadFromFile(GetFrozenModelFixturePath());
             invalidModel.Package.FindClass("cls_guild")!.Attributes[0].IsCollection = true;
             string invalidModelPath = Path.Combine(tempRoot, "invalid.model.json");
             ModelSerializer.SaveToFile(invalidModel, invalidModelPath);
@@ -127,7 +129,7 @@ public sealed class ModelingCliTests
             Assert.False(Directory.Exists(outDir));
 
             // Warnings-as-errors with O(N) hint > 100
-            string validModelPath = Path.Combine(GetRepoRoot(), "samples", "Pilot.Inventory", "inventory.model.json");
+            string validModelPath = GetFrozenModelFixturePath();
             string warnGenModelPath = Path.Combine(tempRoot, "warn.genmodel.json");
             File.WriteAllText(warnGenModelPath, $$"""
             {

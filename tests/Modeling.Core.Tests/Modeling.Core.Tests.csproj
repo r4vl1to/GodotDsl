@@ -18,4 +18,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modeling.Core\Modeling.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Fixtures\inventory-model-v0.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

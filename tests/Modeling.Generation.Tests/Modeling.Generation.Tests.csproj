@@ -27,5 +27,6 @@
 
   <ItemGroup>
     <Content Include="..\Pilot.Inventory.Tests\Fixtures\pilot-save-v0.json" Link="Fixtures\pilot-save-v0.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Modeling.Core.Tests\Fixtures\inventory-model-v0.json" Link="Fixtures\inventory-model-v0.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

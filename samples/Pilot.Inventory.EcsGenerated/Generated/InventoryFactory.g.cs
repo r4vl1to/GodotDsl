@@ -8,7 +8,7 @@ namespace Pilot.Inventory.EcsGenerated.Generated;
 
 public static partial class InventoryFactory
 {
-    public static global::Friflo.Engine.ECS.Entity CreateGuild(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int maxMembers, string? motto)
+    public static global::Friflo.Engine.ECS.Entity CreateGuild(global::Friflo.Engine.ECS.EntityStore store, string code = "", string displayName = "", int maxMembers = 50, string motto = "Sin lema")
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
         var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo { MaxMembers = maxMembers, Motto = motto }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>());
@@ -16,7 +16,7 @@ public static partial class InventoryFactory
         return entity;
     }
 
-    public static global::Friflo.Engine.ECS.Entity CreateCharacter(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int level, int maxWeight, int coins)
+    public static global::Friflo.Engine.ECS.Entity CreateCharacter(global::Friflo.Engine.ECS.EntityStore store, string code = "", string displayName = "", int level = 1, int maxWeight = 100, int coins = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
         var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats { Level = level, MaxWeight = maxWeight, Coins = coins }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>());
@@ -24,7 +24,7 @@ public static partial class InventoryFactory
         return entity;
     }
 
-    public static global::Friflo.Engine.ECS.Entity CreateItem(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity rarity, int weight, int value)
+    public static global::Friflo.Engine.ECS.Entity CreateItem(global::Friflo.Engine.ECS.EntityStore store, string code = "", string displayName = "", global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity rarity = global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity.Common, int weight = 1, int value = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
         var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.ItemData { Rarity = rarity, Weight = weight, Value = value }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>());
@@ -32,7 +32,7 @@ public static partial class InventoryFactory
         return entity;
     }
 
-    public static global::Friflo.Engine.ECS.Entity CreateEquipment(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity rarity, int weight, int value, global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot slot, int attackBonus, int defenseBonus)
+    public static global::Friflo.Engine.ECS.Entity CreateEquipment(global::Friflo.Engine.ECS.EntityStore store, string code = "", string displayName = "", global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity rarity = global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity.Common, int weight = 1, int value = 0, global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot slot = global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot.MainHand, int attackBonus = 0, int defenseBonus = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
         var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.ItemData { Rarity = rarity, Weight = weight, Value = value }, new global::Pilot.Inventory.EcsGenerated.Generated.EquipmentStats { Slot = slot, AttackBonus = attackBonus, DefenseBonus = defenseBonus }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag, global::Pilot.Inventory.EcsGenerated.Generated.EquipmentTag>());
@@ -40,7 +40,7 @@ public static partial class InventoryFactory
         return entity;
     }
 
-    public static global::Friflo.Engine.ECS.Entity CreateQuest(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int requiredLevel)
+    public static global::Friflo.Engine.ECS.Entity CreateQuest(global::Friflo.Engine.ECS.EntityStore store, string code = "", string displayName = "", int requiredLevel = 1)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
         var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.QuestData { RequiredLevel = requiredLevel }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>());

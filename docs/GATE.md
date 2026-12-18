@@ -7,8 +7,8 @@ Este documento resume, en lenguaje sencillo, qué pasó al aplicar **4 cambios r
 | Requisito | Resultado |
 |---|---|
 | **Ediciones manuales en archivos generados (`*.g.cs`)** | **0** (comprobado automáticamente byte a byte por los tests) |
-| **Todos los tests en verde** | **Sí — 153/153 tests pasados** (`0` errores, `0` avisos) |
-| **La partida antigua `pilot-save-v0.json` sigue cargando** | **Sí — íntegra**, con el saldo antiguo `"gold": 275` cargado en el nuevo campo `Coins`, `Motto` vacío (`null`) y sin modificar el archivo de partida |
+| **Todos los tests en verde** | **Sí — 156/156 tests pasados** (`0` errores, `0` avisos) |
+| **La partida antigua `pilot-save-v0.json` sigue cargando** | **Sí — íntegra**, con el saldo antiguo `"gold": 275` cargado en `Coins`, el nuevo campo no nulo `Motto` tomando automáticamente su valor por defecto `"Sin lema"` y sin modificar el archivo de partida |
 | **Rama `main` intacta** | **Sí** (todo está solo en `gate/eval`) |
 
 ---
@@ -68,19 +68,35 @@ Este documento resume, en lenguaje sencillo, qué pasó al aplicar **4 cambios r
 ### Cambio 4 — Nuevo dato `Motto` (lema) en `Guild` y enlace `0..1` `Founder` (fundador) de `Guild` hacia `Character`
 
 - **Qué hubo que escribir:**
-  - **En el modelo (`inventory.model.json`):** **21 líneas** (8 para el lema `Motto` y 13 para el enlace opcional `Founder`).
+  - **En el modelo (`inventory.model.json`):** **22 líneas** (9 para el lema no nulo `Motto` con `"defaultValue": "Sin lema"` y 13 para el enlace opcional `Founder`).
   - **En código manual (`Manual/*.cs`):** **0 líneas**.
-  - *(En los dos adaptadores de test hubo que pasar `null` en `CreateGuild`, 2 líneas en total, más un test nuevo para comprobar `Motto`, `Founder` y la carga de `pilot-save-v0.json`.)*
-- **Qué falló o resultó confuso (el hallazgo más importante de toda la prueba):**
-  - En el primer intento definimos `Motto` como obligatorio con un valor por defecto vacío (`"defaultValue": ""`), que es lo más natural cuando amplías un modelo ya en uso. Ocurrieron **dos fallos inesperados**:
-    1. **La compilación falló** en los sitios que llamaban a `CreateGuild(...)` porque el generador pidió `motto` como parámetro obligatorio en lugar de hacerlo opcional con `= ""`.
-    2. **Al cargar la partida antigua `pilot-save-v0.json`, la carga falló** porque la partida vieja no tiene el campo `"motto"` y el generador emitió una lectura obligatoria (`ReadString("motto")`) ignorando el `defaultValue` que estaba escrito en el JSON.
-  - Para que la partida antigua siguiera cargando sin tocar el generador ni ningún `*.g.cs`, hubo que cambiar `Motto` a opcional (`"isNullable": true`), con lo que las partidas antiguas cargan con `Motto = null`.
-- **Mensajes de error poco claros:**
-  - `Missing required field 'motto' at entity[1].components['inv.guild_info']` dice exactamente qué falta, pero **resulta confuso** si acababas de escribir `"defaultValue": ""` en el modelo: nada te avisa de que el generador actual todavía ignora `defaultValue` al leer partidas antiguas y al generar `Create<Clase>`.
-  - El error de compilación `CS7036` (`No se ha dado ningún argumento que corresponda al parámetro requerido "motto"`) sorprende por la misma razón.
+  - **En adaptadores/llamadas existentes a `CreateGuild`:** **0 líneas** (tras la corrección de `defaultValue`, los sitios antiguos que solo pasaban 3 datos a `CreateGuild` siguieron compilando sin tocarlos).
+- **Qué falló inicialmente y cómo se corrigió (en una única corrección del generador):**
+  - En el primer intento, `Motto` (obligatorio con `"defaultValue": ""`) provocó **dos fallos reales**:
+    1. `CreateGuild(...)` pidió `motto` como parámetro obligatorio (`CS7036`), rompiendo las llamadas existentes.
+    2. Al cargar la partida antigua `pilot-save-v0.json`, falló con `Missing required field 'motto' at entity[1].components['inv.guild_info']`, porque el generador ignoraba `defaultValue` al leer partidas antiguas.
+  - **Corrección aplicada (una sola vez, para ECS y OOP):**
+    1. **Lectura de partidas antiguas (`Runtime.Friflo` + generador ECS):** cuando un atributo no nulo tiene `defaultValue` y el campo no existe en una partida vieja, el lector aplica automáticamente ese `defaultValue` (si el campo sí viene en el JSON pero con tipo corrupto, sigue fallando de forma atómica).
+    2. **Firmas `Create<Clase>` (ECS y OOP):** se mantiene siempre el orden original de parámetros (sin reordenar nunca para evitar intercambiar argumentos por error) y se añaden valores por defecto opcionales (`= ...`) al bloque final contiguo de parámetros cuyo valor por defecto sea una constante válida de C# (por ejemplo `string motto = "Sin lema"`, `int maxMembers = 50`, enums o `= null` en campos opcionales; los `Guid` con `Guid.Parse(...)` no pueden ser constantes de parámetro en C# y quedan obligatorios en `Create`, aunque sí usan su `defaultValue` al cargar partidas antiguas).
+  - **Resultado al repetir el Cambio 4 con `Guild.Motto` no nulo (`"defaultValue": "Sin lema"`):**
+    - Se regeneraron ECS y OOP con la CLI sin editar ningún `*.g.cs`.
+    - `CreateGuild` siguió aceptando llamadas antiguas de 3 argumentos (asignando `"Sin lema"` automáticamente en ECS y en OOP).
+    - `pilot-save-v0.json` cargó limpio con `GuildInfo.Motto == "Sin lema"` y `MaxMembers == 50`.
+- **Mensajes de error poco claros observados antes del arreglo:**
+  - `Missing required field 'motto' at entity[1].components['inv.guild_info']` y `CS7036` resultaban desconcertantes antes del arreglo porque el modelo sí tenía `defaultValue`. Con la corrección aplicada, ambos desaparecen para campos con valor por defecto.
 - **Qué hizo el generador por ti:**
-  - Generó **153 líneas de código C#** entre **ECS (78 líneas)** y **OOP (75 líneas)**: el enlace `GuildFounderLink`, la actualización de `GuildInfo`/`Guild`, los métodos `Set`/`TrySet`/`Clear`/`TryGet` de `Founder`, la limpieza al borrar y el guardado/carga de `Motto` y `Founder`.
+  - Generó **153 líneas de código C#** entre **ECS (78 líneas)** y **OOP (75 líneas)**: el enlace `GuildFounderLink`, la actualización de `GuildInfo`/`Guild`, el valor por defecto en `CreateGuild` y en el lector de partidas, los métodos `Set`/`TrySet`/`Clear`/`TryGet` de `Founder` y la limpieza al borrar.
+
+---
+
+### Limpieza de tests acoplados al modelo vivo
+
+Durante los cambios 1 y 3, varios tests unitarios fallaron solo porque leían directamente el `inventory.model.json` vivo en lugar de una copia fija. Se ha creado una copia congelada en `tests/Modeling.Core.Tests/Fixtures/inventory-model-v0.json` (enlazada también desde `Modeling.Generation.Tests`) para todos los tests de validación, generación, manifiesto y perfil Friflo.
+
+Solo siguen leyendo el modelo vivo `samples/Pilot.Inventory/inventory.model.json` **a propósito** los tests que comprueban el piloto real:
+- `ModelSerializationTests.LiveInventoryModel_LoadsValidatesAndRoundtripsDeterministically` (verifica que el modelo vivo siempre sea válido y determinista, sin asumir un número fijo de clases).
+- `FrifloGeneratorAndManifestTests.CommittedEcsPilotGeneratedFolder_MatchesPipelineOutputByteForByte_WithZeroManualEdits` y `OopGeneratorTests.CommittedOopPilotGeneratedFolder_MatchesPipelineOutputByteForByte_WithZeroManualEdits` (verifican `0` ediciones manuales en `Generated/*.g.cs`).
+- `ModelingCliTests.Validate_ModelAndProfiles_AndJsonFormat_ReturnExit0` (valida con la CLI el modelo vivo y ambos `.genmodel.json`).
 
 ---
 
@@ -91,8 +107,8 @@ Este documento resume, en lenguaje sencillo, qué pasó al aplicar **4 cambios r
 | 1. Clase `Quest` + 2 referencias `0..1` | 55 líneas | 0 líneas | 386 líneas (201 ECS + 185 OOP) | 0 |
 | 2. Renombrar `Gold` → `Coins` | 1 línea | 6 líneas (3 ECS + 3 OOP) | 10 líneas (5 ECS + 5 OOP) | 0 |
 | 3. `QuickSlots` con `SlotIndex` único | 22 líneas | 0 líneas | 216 líneas (116 ECS + 100 OOP) | 0 |
-| 4. `Guild.Motto` + `Guild.Founder` (`0..1`) | 21 líneas | 0 líneas | 153 líneas (78 ECS + 75 OOP) | 0 |
-| **Total** | **99 líneas** | **6 líneas** | **765 líneas (400 ECS + 365 OOP)** | **0** |
+| 4. `Guild.Motto` (no nulo con `defaultValue`) + `Guild.Founder` (`0..1`) | 22 líneas | 0 líneas | 153 líneas (78 ECS + 75 OOP) | 0 |
+| **Total** | **100 líneas** | **6 líneas** | **765 líneas (400 ECS + 365 OOP)** | **0** |
 
 ---
 
@@ -101,11 +117,9 @@ Este documento resume, en lenguaje sencillo, qué pasó al aplicar **4 cambios r
 **Depende del tipo de cambio y de si mantienes una sola arquitectura o dos:**
 
 1. **Si solo existiera el piloto manual en ECS (una sola arquitectura):**
-   - **Cambios pequeños sobre lo ya existente (Cambio 2 y Cambio 4):** habrían sido **igual de rápidos o incluso un poco más cortos a mano**. Renombrar `Gold` → `Coins` en el editor de código tarda segundos, y añadir un campo + un enlace simple a mano no son tantas líneas — aunque a mano es muy fácil olvidarse de actualizar el guardado de partidas.
+   - **Cambios pequeños sobre lo ya existente (Cambio 2 y Cambio 4):** habrían sido **muy parecidos en esfuerzo a mano**. Renombrar `Gold` → `Coins` en el editor tarda segundos, y añadir un campo + un enlace simple a mano no es enorme — aunque con `defaultValue` arreglado, el generador ya protege automáticamente las partidas antiguas y evita tocar llamadas existentes a `CreateGuild`.
    - **Cambios estructurales o con reglas de unicidad (Cambio 1 y Cambio 3):** **el generador ya ahorra trabajo real y evita errores**. Escribir `Quest` con su creación, validación de tipos, enlaces y serialización —y sobre todo `QuickSlots` con comprobación de `SlotIndex` único y rechazo de movimiento silencioso— lleva mucho más código repetitivo y propenso a fallos a mano que 22–55 líneas de descripción.
 2. **Al mantener dos arquitecturas sincronizadas (ECS + OOP) y compatibilidad de partidas:**
-   - **El generador gana claramente**: con 99 líneas de modelo y 6 líneas manuales generó **765 líneas de C#** coherentes entre sí y con el serializador de partidas actualizado al instante.
-3. **Lo que hoy duele de verdad (y conviene corregir antes o al pasar a Fase 3):**
-   - **El generador ignora `defaultValue`:** es la mayor fricción real encontrada. Si añades un dato nuevo no nulo con valor por defecto a una clase existente, rompe las partidas antiguas y obliga a cambiar las llamadas a `Create<Clase>`. Arreglar eso en el generador es pequeño y elimina un problema muy molesto.
-   - **Editar el JSON a mano es verboso:** escribir a mano los `id` internos y propiedades repetidas (`isUnique`, `isOrdered`, `deletePolicy`) funciona, pero cansa rápido en cuanto el modelo crece. Si decides seguir, el valor del editor visual (o de una forma más cómoda de editar el modelo) estará precisamente en quitar esa fricción.
-   - **Tests acoplados al modelo vivo:** varios tests internos usaban directamente `inventory.model.json` en vez de una copia congelada, lo que provocó falsas alarmas al añadir `Quest` y `QuickSlots`.
+   - **El generador gana claramente**: con 100 líneas de modelo y 6 líneas manuales generó **765 líneas de C#** coherentes entre sí y con el serializador de partidas actualizado al instante.
+3. **Qué sigue doliendo de verdad tras arreglar `defaultValue` y los tests:**
+   - **Editar el JSON a mano es verboso:** escribir a mano los `id` internos (`cls_`, `grp_`, `attr_`, `ref_`, `lattr_`) y propiedades repetidas (`isUnique`, `isOrdered`, `deletePolicy`) funciona, pero cansa rápido en cuanto el modelo crece. Si decides seguir a Fase 3, el valor real del editor visual estará en quitar esa fricción al definir y modificar el modelo.

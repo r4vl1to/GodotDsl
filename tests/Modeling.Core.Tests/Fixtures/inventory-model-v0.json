@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "id": "pkg_inventory",
+    "name": "Inventory",
+    "dataTypes": [
+      {
+        "id": "dt_string",
+        "name": "String",
+        "primitiveKind": "String"
+      },
+      {
+        "id": "dt_int32",
+        "name": "Int32",
+        "primitiveKind": "Int32"
+      }
+    ],
+    "enums": [
+      {
+        "id": "enum_item_rarity",
+        "name": "ItemRarity",
+        "serializationKey": "inv.enum.item_rarity",
+        "members": [
+          { "id": "en_rarity_common", "name": "Common", "value": 0, "serializationKey": "common", "aliases": [ "Common" ] },
+          { "id": "en_rarity_uncommon", "name": "Uncommon", "value": 1, "serializationKey": "uncommon", "aliases": [ "Uncommon" ] },
+          { "id": "en_rarity_rare", "name": "Rare", "value": 2, "serializationKey": "rare", "aliases": [ "Rare" ] },
+          { "id": "en_rarity_epic", "name": "Epic", "value": 3, "serializationKey": "epic", "aliases": [ "Epic" ] },
+          { "id": "en_rarity_legendary", "name": "Legendary", "value": 4, "serializationKey": "legendary", "aliases": [ "Legendary" ] }
+        ]
+      },
+      {
+        "id": "enum_equipment_slot",
+        "name": "EquipmentSlot",
+        "serializationKey": "inv.enum.equipment_slot",
+        "members": [
+          { "id": "en_slot_head", "name": "Head", "value": 0, "serializationKey": "head", "aliases": [ "Head" ] },
+          { "id": "en_slot_chest", "name": "Chest", "value": 1, "serializationKey": "chest", "aliases": [ "Chest" ] },
+          { "id": "en_slot_main_hand", "name": "MainHand", "value": 2, "serializationKey": "main_hand", "aliases": [ "MainHand" ] },
+          { "id": "en_slot_off_hand", "name": "OffHand", "value": 3, "serializationKey": "off_hand", "aliases": [ "OffHand" ] },
+          { "id": "en_slot_ring", "name": "Ring", "value": 4, "serializationKey": "ring", "aliases": [ "Ring" ] }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "id": "cls_named_entity",
+        "name": "NamedEntity",
+        "isAbstract": true,
+        "isMarker": false,
+        "componentGroups": [
+          {
+            "id": "grp_identity_data",
+            "name": "IdentityData",
+            "serializationKey": "inv.identity"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_named_code",
+            "name": "Code",
+            "typeId": "dt_string",
+            "isNullable": false,
+            "defaultValue": "",
+            "componentGroupId": "grp_identity_data",
+            "serializationKey": "code"
+          },
+          {
+            "id": "attr_named_display_name",
+            "name": "DisplayName",
+            "typeId": "dt_string",
+            "isNullable": false,
+            "defaultValue": "",
+            "componentGroupId": "grp_identity_data",
+            "serializationKey": "display_name"
+          }
+        ],
+        "references": [],
+        "valueRelations": []
+      },
+      {
+        "id": "cls_guild",
+        "name": "Guild",
+        "baseClassId": "cls_named_entity",
+        "isAbstract": false,
+        "isMarker": false,
+        "tagSerializationKey": "inv.tag.guild",
+        "componentGroups": [
+          {
+            "id": "grp_guild_info",
+            "name": "GuildInfo",
+            "serializationKey": "inv.guild_info"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_guild_max_members",
+            "name": "MaxMembers",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 50,
+            "componentGroupId": "grp_guild_info",
+            "serializationKey": "max_members"
+          }
+        ],
+        "references": [
+          {
+            "id": "ref_guild_members",
+            "name": "Members",
+            "targetClassId": "cls_character",
+            "cardinality": "ZeroOrMany",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "oppositeReferenceId": "ref_character_guild",
+            "isDerivedOpposite": true,
+            "isUnique": true,
+            "isOrdered": false
+          }
+        ],
+        "valueRelations": []
+      },
+      {
+        "id": "cls_character",
+        "name": "Character",
+        "baseClassId": "cls_named_entity",
+        "isAbstract": false,
+        "isMarker": false,
+        "tagSerializationKey": "inv.tag.character",
+        "componentGroups": [
+          {
+            "id": "grp_character_stats",
+            "name": "CharacterStats",
+            "serializationKey": "inv.character_stats"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_char_level",
+            "name": "Level",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 1,
+            "componentGroupId": "grp_character_stats",
+            "serializationKey": "level"
+          },
+          {
+            "id": "attr_char_max_weight",
+            "name": "MaxWeight",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 100,
+            "componentGroupId": "grp_character_stats",
+            "serializationKey": "max_weight"
+          },
+          {
+            "id": "attr_char_gold",
+            "name": "Gold",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 0,
+            "componentGroupId": "grp_character_stats",
+            "serializationKey": "gold"
+          }
+        ],
+        "references": [
+          {
+            "id": "ref_character_guild",
+            "name": "Guild",
+            "targetClassId": "cls_guild",
+            "cardinality": "ZeroOrOne",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "oppositeReferenceId": "ref_guild_members",
+            "isDerivedOpposite": false,
+            "reassignPolicy": "Replace",
+            "oppositeConflictPolicy": "NotApplicable",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.guild_member_link",
+            "targetFieldSerializationKey": "guild"
+          },
+          {
+            "id": "ref_character_backpack_items",
+            "name": "BackpackItems",
+            "targetClassId": "cls_item",
+            "cardinality": "ZeroOrMany",
+            "isContainment": true,
+            "containmentTagName": "BackpackItemTag",
+            "containmentTagSerializationKey": "inv.tag.backpack_item",
+            "deletePolicy": "Cascade",
+            "isUnique": true,
+            "isOrdered": false
+          },
+          {
+            "id": "ref_character_bank_items",
+            "name": "BankItems",
+            "targetClassId": "cls_item",
+            "cardinality": "ZeroOrMany",
+            "isContainment": true,
+            "containmentTagName": "BankItemTag",
+            "containmentTagSerializationKey": "inv.tag.bank_item",
+            "deletePolicy": "Cascade",
+            "isUnique": true,
+            "isOrdered": false
+          },
+          {
+            "id": "ref_character_equipped_items",
+            "name": "EquippedItems",
+            "targetClassId": "cls_equipment",
+            "cardinality": "ZeroOrMany",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.equipped_item_link",
+            "targetFieldSerializationKey": "item",
+            "linkAttributes": [
+              {
+                "id": "lattr_equipped_slot",
+                "name": "Slot",
+                "typeId": "enum_equipment_slot",
+                "sourceTargetAttributeId": "attr_equip_slot",
+                "serializationKey": "slot"
+              }
+            ],
+            "uniqueBy": [ "lattr_equipped_slot" ],
+            "duplicateTargetPolicy": "RejectIfLinkAttributesDiffer"
+          }
+        ],
+        "valueRelations": [
+          {
+            "id": "vrel_character_inventory_stacks",
+            "name": "InventoryStacks",
+            "serializationKey": "inv.inventory_stack",
+            "keyAttributeId": "attr_stack_item_code",
+            "attributes": [
+              {
+                "id": "attr_stack_item_code",
+                "name": "ItemCode",
+                "typeId": "dt_string",
+                "isNullable": false,
+                "defaultValue": "",
+                "serializationKey": "item_code"
+              },
+              {
+                "id": "attr_stack_quantity",
+                "name": "Quantity",
+                "typeId": "dt_int32",
+                "isNullable": false,
+                "defaultValue": 1,
+                "serializationKey": "quantity"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cls_item",
+        "name": "Item",
+        "baseClassId": "cls_named_entity",
+        "isAbstract": false,
+        "isMarker": false,
+        "tagSerializationKey": "inv.tag.item",
+        "componentGroups": [
+          {
+            "id": "grp_item_data",
+            "name": "ItemData",
+            "serializationKey": "inv.item_data"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_item_rarity",
+            "name": "Rarity",
+            "typeId": "enum_item_rarity",
+            "isNullable": false,
+            "defaultValue": "en_rarity_common",
+            "componentGroupId": "grp_item_data",
+            "serializationKey": "rarity"
+          },
+          {
+            "id": "attr_item_weight",
+            "name": "Weight",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 1,
+            "componentGroupId": "grp_item_data",
+            "serializationKey": "weight"
+          },
+          {
+            "id": "attr_item_value",
+            "name": "Value",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 0,
+            "componentGroupId": "grp_item_data",
+            "serializationKey": "value"
+          }
+        ],
+        "references": [],
+        "valueRelations": []
+      },
+      {
+        "id": "cls_equipment",
+        "name": "Equipment",
+        "baseClassId": "cls_item",
+        "isAbstract": false,
+        "isMarker": false,
+        "tagSerializationKey": "inv.tag.equipment",
+        "componentGroups": [
+          {
+            "id": "grp_equipment_stats",
+            "name": "EquipmentStats",
+            "serializationKey": "inv.equipment_stats"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_equip_slot",
+            "name": "Slot",
+            "typeId": "enum_equipment_slot",
+            "isNullable": false,
+            "defaultValue": "en_slot_main_hand",
+            "componentGroupId": "grp_equipment_stats",
+            "serializationKey": "slot"
+          },
+          {
+            "id": "attr_equip_attack_bonus",
+            "name": "AttackBonus",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 0,
+            "componentGroupId": "grp_equipment_stats",
+            "serializationKey": "attack_bonus"
+          },
+          {
+            "id": "attr_equip_defense_bonus",
+            "name": "DefenseBonus",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 0,
+            "componentGroupId": "grp_equipment_stats",
+            "serializationKey": "defense_bonus"
+          }
+        ],
+        "references": [],
+        "valueRelations": []
+      },
+      {
+        "id": "cls_quest_bound",
+        "name": "QuestBound",
+        "isAbstract": false,
+        "isMarker": true,
+        "applicableToClassIds": [ "cls_character" ],
+        "tagSerializationKey": "inv.tag.quest_bound",
+        "componentGroups": [],
+        "attributes": [],
+        "references": [],
+        "valueRelations": []
+      }
+    ]
+  }
+}

@@ -31,7 +31,7 @@ public sealed class FrifloGeneratorAndManifestTests
     }
 
     private static ModelDocument LoadPilotModel() =>
-        ModelSerializer.LoadFromFile(Path.Combine(GetRepoRoot(), "samples", "Pilot.Inventory", "inventory.model.json"));
+        ModelSerializer.LoadFromFile(Path.Combine(AppContext.BaseDirectory, "Fixtures", "inventory-model-v0.json"));
 
     private static GenModelDocument CreatePilotGenModel(string outputDirectory = "Generated") => new()
     {

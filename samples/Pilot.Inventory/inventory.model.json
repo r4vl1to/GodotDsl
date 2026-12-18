@@ -105,7 +105,8 @@
             "id": "attr_guild_motto",
             "name": "Motto",
             "typeId": "dt_string",
-            "isNullable": true,
+            "isNullable": false,
+            "defaultValue": "Sin lema",
             "componentGroupId": "grp_guild_info",
             "serializationKey": "motto"
           }

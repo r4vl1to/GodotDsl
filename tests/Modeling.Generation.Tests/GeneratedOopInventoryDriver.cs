@@ -9,7 +9,7 @@ internal sealed class GeneratedOopInventoryDriver : IInventoryDriver
     private readonly InventoryContext _context = new();
 
     public DomainId CreateGuild(string code, string displayName, int maxMembers) =>
-        new(InventoryFactory.CreateGuild(_context, code, displayName, maxMembers, null).Id);
+        new(InventoryFactory.CreateGuild(_context, code, displayName, maxMembers).Id);
 
     public DomainId CreateCharacter(string code, string displayName, int level, int maxWeight, int gold) =>
         new(InventoryFactory.CreateCharacter(_context, code, displayName, level, maxWeight, gold).Id);

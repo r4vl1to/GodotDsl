@@ -46,8 +46,8 @@ public static partial class InventorySerialization
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData
             {
-                Code = r.ReadString("code"),
-                DisplayName = r.ReadString("display_name")
+                Code = r.ReadString("code", ""),
+                DisplayName = r.ReadString("display_name", "")
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo>(
@@ -55,12 +55,12 @@ public static partial class InventorySerialization
             write: (w, c) =>
             {
                 w.WriteInt32("max_members", c.MaxMembers);
-                w.WriteNullableString("motto", c.Motto);
+                w.WriteString("motto", c.Motto);
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo
             {
-                MaxMembers = r.ReadInt32("max_members"),
-                Motto = r.ReadNullableString("motto")
+                MaxMembers = r.ReadInt32("max_members", 50),
+                Motto = r.ReadString("motto", "Sin lema")
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats>(
@@ -73,9 +73,9 @@ public static partial class InventorySerialization
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats
             {
-                Level = r.ReadInt32("level"),
-                MaxWeight = r.ReadInt32("max_weight"),
-                Coins = r.ReadInt32("gold")
+                Level = r.ReadInt32("level", 1),
+                MaxWeight = r.ReadInt32("max_weight", 100),
+                Coins = r.ReadInt32("gold", 0)
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.ItemData>(
@@ -88,9 +88,9 @@ public static partial class InventorySerialization
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.ItemData
             {
-                Rarity = r.ReadEnum<global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity>("rarity"),
-                Weight = r.ReadInt32("weight"),
-                Value = r.ReadInt32("value")
+                Rarity = r.ReadEnum<global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity>("rarity", global::Pilot.Inventory.EcsGenerated.Generated.ItemRarity.Common),
+                Weight = r.ReadInt32("weight", 1),
+                Value = r.ReadInt32("value", 0)
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentStats>(
@@ -103,9 +103,9 @@ public static partial class InventorySerialization
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.EquipmentStats
             {
-                Slot = r.ReadEnum<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot>("slot"),
-                AttackBonus = r.ReadInt32("attack_bonus"),
-                DefenseBonus = r.ReadInt32("defense_bonus")
+                Slot = r.ReadEnum<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot>("slot", global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot.MainHand),
+                AttackBonus = r.ReadInt32("attack_bonus", 0),
+                DefenseBonus = r.ReadInt32("defense_bonus", 0)
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestData>(
@@ -116,7 +116,7 @@ public static partial class InventorySerialization
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.QuestData
             {
-                RequiredLevel = r.ReadInt32("required_level")
+                RequiredLevel = r.ReadInt32("required_level", 1)
             });
 
         registry.RegisterLinkComponent<global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink>(
@@ -205,7 +205,7 @@ public static partial class InventorySerialization
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.CharacterInventoryStacksRelation
             {
                 ItemCode = r.ReadString("item_code"),
-                Quantity = r.ReadInt32("quantity")
+                Quantity = r.ReadInt32("quantity", 1)
             });
 
         return registry;

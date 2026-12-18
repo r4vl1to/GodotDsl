@@ -8,7 +8,7 @@ namespace Pilot.Inventory.OopGenerated.Generated;
 
 public static partial class InventoryFactory
 {
-    public static global::Pilot.Inventory.OopGenerated.Generated.Guild CreateGuild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int maxMembers, string? motto)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Guild CreateGuild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code = "", string displayName = "", int maxMembers = 50, string motto = "Sin lema")
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
@@ -18,7 +18,7 @@ public static partial class InventoryFactory
         return instance;
     }
 
-    public static global::Pilot.Inventory.OopGenerated.Generated.Character CreateCharacter(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int level, int maxWeight, int coins)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Character CreateCharacter(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code = "", string displayName = "", int level = 1, int maxWeight = 100, int coins = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
@@ -28,7 +28,7 @@ public static partial class InventoryFactory
         return instance;
     }
 
-    public static global::Pilot.Inventory.OopGenerated.Generated.Item CreateItem(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, global::Pilot.Inventory.OopGenerated.Generated.ItemRarity rarity, int weight, int value)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Item CreateItem(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code = "", string displayName = "", global::Pilot.Inventory.OopGenerated.Generated.ItemRarity rarity = global::Pilot.Inventory.OopGenerated.Generated.ItemRarity.Common, int weight = 1, int value = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
@@ -38,7 +38,7 @@ public static partial class InventoryFactory
         return instance;
     }
 
-    public static global::Pilot.Inventory.OopGenerated.Generated.Equipment CreateEquipment(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, global::Pilot.Inventory.OopGenerated.Generated.ItemRarity rarity, int weight, int value, global::Pilot.Inventory.OopGenerated.Generated.EquipmentSlot slot, int attackBonus, int defenseBonus)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Equipment CreateEquipment(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code = "", string displayName = "", global::Pilot.Inventory.OopGenerated.Generated.ItemRarity rarity = global::Pilot.Inventory.OopGenerated.Generated.ItemRarity.Common, int weight = 1, int value = 0, global::Pilot.Inventory.OopGenerated.Generated.EquipmentSlot slot = global::Pilot.Inventory.OopGenerated.Generated.EquipmentSlot.MainHand, int attackBonus = 0, int defenseBonus = 0)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
@@ -48,7 +48,7 @@ public static partial class InventoryFactory
         return instance;
     }
 
-    public static global::Pilot.Inventory.OopGenerated.Generated.Quest CreateQuest(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int requiredLevel)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Quest CreateQuest(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code = "", string displayName = "", int requiredLevel = 1)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();

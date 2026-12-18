@@ -604,4 +604,64 @@ public class FrifloStoreSerializerTests
         Assert.Equal(expectedKind, ex.Kind);
         Assert.Equal(0, store.Count);
     }
+
+    [Fact]
+    public void ReadWithDefaultValues_AppliesDefaultsOnlyWhenFieldIsAbsent_AndFailsOnWrongType()
+    {
+        var defaultGuid = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        var registry = new FrifloSerializationRegistry()
+            .RegisterEnum(
+                new EnumKeyMap<EquipmentSlot>("inv.enum.equipment_slot")
+                    .Add(EquipmentSlot.MainHand, "main_hand", "MainHand")
+                    .Add(EquipmentSlot.Ring, "ring", "Ring"))
+            .RegisterComponent<AllPrimitivesProbe>(
+                "inv.primitives_probe",
+                write: (w, c) =>
+                {
+                    w.WriteString("note", c.Note ?? "");
+                    w.WriteInt64("big_id", c.BigId);
+                    w.WriteByte("flags", c.Flags);
+                    w.WriteSingle("ratio", c.Ratio);
+                    w.WriteDouble("precise", c.Precise);
+                    w.WriteDecimal("price", c.Price);
+                    w.WriteBoolean("active", c.Active);
+                    w.WriteGuid("correlation_id", c.CorrelationId);
+                    w.WriteEnum("optional_slot", c.OptionalSlot ?? EquipmentSlot.Ring);
+                },
+                read: r => new AllPrimitivesProbe
+                {
+                    Note = r.ReadString("note", "default_note"),
+                    BigId = r.ReadInt64("big_id", 77L),
+                    Flags = r.ReadByte("flags", (byte)9),
+                    Ratio = r.ReadSingle("ratio", 2.5f),
+                    Precise = r.ReadDouble("precise", 6.25d),
+                    Price = r.ReadDecimal("price", 19.95m),
+                    Active = r.ReadBoolean("active", true),
+                    CorrelationId = r.ReadGuid("correlation_id", defaultGuid),
+                    OptionalSlot = r.ReadEnum("optional_slot", EquipmentSlot.Ring)
+                });
+
+        var serializer = new FrifloStoreSerializer(registry);
+        var store = new EntityStore();
+
+        // Componente vacío: todos los campos ausentes deben recibir su defaultValue
+        serializer.ReadIntoStore(store, """[ { "id": 1, "components": { "inv.primitives_probe": {} } } ]""");
+        var loaded = store.GetEntityById(1).GetComponent<AllPrimitivesProbe>();
+        Assert.Equal("default_note", loaded.Note);
+        Assert.Equal(77L, loaded.BigId);
+        Assert.Equal((byte)9, loaded.Flags);
+        Assert.Equal(2.5f, loaded.Ratio);
+        Assert.Equal(6.25d, loaded.Precise);
+        Assert.Equal(19.95m, loaded.Price);
+        Assert.True(loaded.Active);
+        Assert.Equal(defaultGuid, loaded.CorrelationId);
+        Assert.Equal(EquipmentSlot.Ring, loaded.OptionalSlot);
+
+        // Campo presente pero con tipo erróneo debe seguir fallando atómicamente
+        var badStore = new EntityStore();
+        var ex = Assert.Throws<FrifloSerializationException>(() =>
+            serializer.ReadIntoStore(badStore, """[ { "id": 1, "components": { "inv.primitives_probe": { "active": "yes" } } } ]"""));
+        Assert.Equal(FrifloSerializationErrorKind.InvalidFieldType, ex.Kind);
+        Assert.Equal(0, badStore.Count);
+    }
 }

@@ -322,14 +322,11 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
             .ToList();
 
         var parameters = new List<string> { "global::Friflo.Engine.ECS.EntityStore store" };
-        foreach (var attr in cls.EffectiveAttributes)
-        {
-            parameters.Add($"{attr.Type.CSharpTypeName} {attr.ParameterName}");
-        }
-        foreach (var oneRef in requiredOneRefs)
-        {
-            parameters.Add($"global::Friflo.Engine.ECS.Entity {IrBuilder.ToCamelCaseParameter(oneRef.Name)}");
-        }
+        ParameterDefaultHelper.AppendCreateParameters(
+            parameters,
+            cls.EffectiveAttributes,
+            requiredOneRefs,
+            oneRef => $"global::Friflo.Engine.ECS.Entity {IrBuilder.ToCamelCaseParameter(oneRef.Name)}");
 
         w.OpenBlock($"public static global::Friflo.Engine.ECS.Entity Create{cls.Name}({string.Join(", ", parameters)})");
         w.WriteLine("global::System.ArgumentNullException.ThrowIfNull(store);");
@@ -894,7 +891,7 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
                 {
                     var attr = group.Attributes[i];
                     string comma = i < group.Attributes.Count - 1 ? "," : "";
-                    w.WriteLine($"{attr.Name} = {EmitFieldReadExpr("r", attr.Type, attr.SerializationKey)}{comma}");
+                    w.WriteLine($"{attr.Name} = {EmitFieldReadExpr("r", attr.Type, attr.SerializationKey, attr.DefaultValueCSharpExpression)}{comma}");
                 }
                 w.CloseBlock(");");
                 w.Dedent();
@@ -967,7 +964,9 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
                 {
                     var attr = vrel.Attributes[i];
                     string comma = i < vrel.Attributes.Count - 1 ? "," : "";
-                    w.WriteLine($"{attr.Name} = {EmitFieldReadExpr("r", attr.Type, attr.SerializationKey)}{comma}");
+                    bool isKey = string.Equals(attr.Id, vrel.KeyAttribute.Id, StringComparison.Ordinal);
+                    string? defaultExpr = isKey ? null : attr.DefaultValueCSharpExpression;
+                    w.WriteLine($"{attr.Name} = {EmitFieldReadExpr("r", attr.Type, attr.SerializationKey, defaultExpr)}{comma}");
                 }
                 w.CloseBlock(");");
                 w.Dedent();
@@ -1023,13 +1022,16 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
         return $"{writerVar}.{methodName}({escapedKey}, {valueExpr});";
     }
 
-    private static string EmitFieldReadExpr(string readerVar, IrTypeRef type, string key)
+    private static string EmitFieldReadExpr(string readerVar, IrTypeRef type, string key, string? defaultValueExpr = null)
     {
         string escapedKey = Escape(key);
+        bool useDefault = !type.IsNullable && defaultValueExpr is not null;
+        string args = useDefault ? $"{escapedKey}, {defaultValueExpr}" : escapedKey;
+
         if (type.IsEnum)
         {
             string method = type.IsNullable ? "ReadNullableEnum" : "ReadEnum";
-            return $"{readerVar}.{method}<{type.NonNullableCSharpTypeName}>({escapedKey})";
+            return $"{readerVar}.{method}<{type.NonNullableCSharpTypeName}>({args})";
         }
 
         string methodName = (type.PrimitiveKind!.Value, type.IsNullable) switch
@@ -1055,7 +1057,7 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
             _ => throw new InvalidOperationException($"Unsupported PrimitiveKind '{type.PrimitiveKind}'.")
         };
 
-        return $"{readerVar}.{methodName}({escapedKey})";
+        return $"{readerVar}.{methodName}({args})";
     }
 
     private static void EmitTagCheck(CodeWriter w, IrModel model, string paramVar, IrClass expectedClass)
