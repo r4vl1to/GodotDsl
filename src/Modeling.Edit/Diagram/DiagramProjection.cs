@@ -1,5 +1,6 @@
 using System.Globalization;
 using Modeling.Core.Model;
+using Modeling.Edit.Help;
 using Modeling.Edit.Layout;
 
 namespace Modeling.Edit.Diagram;
@@ -87,19 +88,36 @@ public static class DiagramProjection
                 RightPortIndex: null));
 
             // Attributes (no ports)
-            foreach (var attr in cls.Attributes)
+            if (!cls.IsMarker && cls.Attributes.Count == 0)
             {
                 rows.Add(new DiagramNodeRow(
                     SlotIndex: nextSlot++,
-                    Kind: DiagramRowKind.Attribute,
-                    Label: FormatAttribute(attr, typeNamesById, enumMembersById),
-                    ElementId: attr.Id,
+                    Kind: DiagramRowKind.EmptyHint,
+                    Label: EditorCopy.NodeEmptyAttributesHint,
+                    ElementId: cls.Id,
                     HasLeftPort: false,
                     LeftPortKind: null,
                     LeftPortIndex: null,
                     HasRightPort: false,
                     RightPortKind: null,
                     RightPortIndex: null));
+            }
+            else
+            {
+                foreach (var attr in cls.Attributes)
+                {
+                    rows.Add(new DiagramNodeRow(
+                        SlotIndex: nextSlot++,
+                        Kind: DiagramRowKind.Attribute,
+                        Label: FormatAttribute(attr, typeNamesById, enumMembersById),
+                        ElementId: attr.Id,
+                        HasLeftPort: false,
+                        LeftPortKind: null,
+                        LeftPortIndex: null,
+                        HasRightPort: false,
+                        RightPortKind: null,
+                        RightPortIndex: null));
+                }
             }
 
             // ValueRelations (read-only summary, no ports)
@@ -119,6 +137,21 @@ public static class DiagramProjection
             }
 
             // Outgoing references (each gets its own right output port)
+            if (!cls.IsMarker && cls.References.Count == 0)
+            {
+                rows.Add(new DiagramNodeRow(
+                    SlotIndex: nextSlot++,
+                    Kind: DiagramRowKind.EmptyHint,
+                    Label: EditorCopy.NodeEmptyReferencesHint,
+                    ElementId: cls.Id,
+                    HasLeftPort: false,
+                    LeftPortKind: null,
+                    LeftPortIndex: null,
+                    HasRightPort: false,
+                    RightPortKind: null,
+                    RightPortIndex: null));
+            }
+
             foreach (var reference in cls.References)
             {
                 var (edgeKind, portKind) = ClassifyReference(reference);

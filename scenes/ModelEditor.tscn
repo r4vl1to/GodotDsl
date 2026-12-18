@@ -32,7 +32,11 @@ theme_override_constants/separation = 4
 [node name="TopBar" type="HBoxContainer" parent="RootLayout/TopBarPanel/TopBarColumn"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
+
+[node name="NewModelButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+text = "Nuevo"
 
 [node name="OpenButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
@@ -53,6 +57,11 @@ layout_mode = 2
 disabled = true
 text = "Reorganizar"
 
+[node name="GenerateButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Generar"
+
 [node name="PathLabel" type="Label" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
@@ -61,41 +70,141 @@ text = "Ningún modelo abierto"
 clip_text = true
 text_overrun_behavior = 3
 
+[node name="HelpButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+text = "?"
+
 [node name="LegendBar" type="HFlowContainer" parent="RootLayout/TopBarPanel/TopBarColumn"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 2
 
-[node name="MainSplit" type="HSplitContainer" parent="RootLayout"]
+[node name="WorkspaceStack" type="Control" parent="RootLayout"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="GraphEdit" type="GraphEdit" parent="RootLayout/MainSplit"]
+[node name="WelcomeOverlay" type="CenterContainer" parent="RootLayout/WorkspaceStack"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WelcomeCard" type="PanelContainer" parent="RootLayout/WorkspaceStack/WelcomeOverlay"]
+custom_minimum_size = Vector2(540, 0)
+layout_mode = 2
+
+[node name="WelcomeMargin" type="MarginContainer" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="WelcomeVBox" type="VBoxContainer" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="WelcomeTitle" type="Label" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Bienvenido al editor visual de modelos"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WelcomeSubtitle" type="Label" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WelcomeButtons" type="VBoxContainer" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WelcomeNewButton" type="Button" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Nuevo modelo"
+
+[node name="WelcomeOpenButton" type="Button" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Abrir modelo"
+
+[node name="WelcomeSampleButton" type="Button" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Abrir el ejemplo (Inventario)"
+
+[node name="WelcomeHint" type="Label" parent="RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="MainSplit" type="HSplitContainer" parent="RootLayout/WorkspaceStack"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GraphContainer" type="Control" parent="RootLayout/WorkspaceStack/MainSplit"]
 custom_minimum_size = Vector2(200, 150)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 size_flags_stretch_ratio = 3.0
+
+[node name="GraphEdit" type="GraphEdit" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 show_grid = true
 minimap_enabled = true
 connection_lines_thickness = 3.0
 
-[node name="InspectorPanel" type="PanelContainer" parent="RootLayout/MainSplit"]
-custom_minimum_size = Vector2(280, 0)
+[node name="EmptyCanvasHint" type="CenterContainer" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EmptyCanvasLabel" type="Label" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="InspectorPanel" type="PanelContainer" parent="RootLayout/WorkspaceStack/MainSplit"]
+custom_minimum_size = Vector2(290, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 size_flags_stretch_ratio = 1.0
 
-[node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/MainSplit/InspectorPanel"]
+[node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/WorkspaceStack/MainSplit/InspectorPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="InspectorContent" type="VBoxContainer" parent="RootLayout/MainSplit/InspectorPanel/InspectorScroll"]
+[node name="InspectorContent" type="VBoxContainer" parent="RootLayout/WorkspaceStack/MainSplit/InspectorPanel/InspectorScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
@@ -108,21 +217,56 @@ size_flags_horizontal = 3
 custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Listo. Pulsa «Abrir modelo…» para abrir un archivo *.model.json."
+text = "Elige una opción para empezar o pulsa «?» para abrir la guía rápida."
 clip_text = true
 text_overrun_behavior = 3
 
 [node name="OpenFileDialog" type="FileDialog" parent="."]
-title = "Abrir modelo (*.model.json)"
+title = "Abrir modelo"
 initial_position = 2
 size = Vector2i(760, 520)
 ok_button_text = "Abrir"
 file_mode = 0
 access = 2
 
+[node name="SaveFileDialog" type="FileDialog" parent="."]
+title = "Guardar modelo como"
+initial_position = 2
+size = Vector2i(760, 520)
+ok_button_text = "Guardar"
+file_mode = 4
+access = 2
+
 [node name="ConfirmDeleteDialog" type="ConfirmationDialog" parent="."]
 title = "Confirmar borrado"
 initial_position = 2
-size = Vector2i(460, 210)
+size = Vector2i(480, 220)
 ok_button_text = "Borrar"
 cancel_button_text = "Cancelar"
+
+[node name="HelpDialog" type="AcceptDialog" parent="."]
+title = "Guía rápida del editor"
+initial_position = 2
+size = Vector2i(680, 560)
+ok_button_text = "Entendido"
+
+[node name="HelpScroll" type="ScrollContainer" parent="HelpDialog"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 672.0
+offset_bottom = 511.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="HelpLabel" type="Label" parent="HelpDialog/HelpScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+autowrap_mode = 3
+
+[node name="GeneratePreviewDialog" type="AcceptDialog" parent="."]
+title = "Generar código desde el diagrama"
+initial_position = 2
+size = Vector2i(520, 260)
+ok_button_text = "Entendido"

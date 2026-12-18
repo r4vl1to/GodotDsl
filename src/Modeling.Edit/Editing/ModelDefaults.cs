@@ -1,16 +1,17 @@
 using System.Globalization;
 using System.Text;
 using Modeling.Core.Model;
+using Modeling.Edit.Help;
 
 namespace Modeling.Edit.Editing;
 
 public static class ModelDefaults
 {
     public static string BuildManualRenameWarning(string elementKindEs, string oldName, string newName) =>
-        $"Aviso: renombrar {elementKindEs} '{oldName}' a '{newName}' puede dejar código desfasado en Manual/; los puntos afectados se verán al generar.";
+        EditorCopy.BuildRenameWarning(elementKindEs, oldName, newName);
 
     public static string BuildManualDeleteWarning(string elementKindEs, string elementName) =>
-        $"Aviso: borrar {elementKindEs} '{elementName}' puede dejar código desfasado en Manual/; los puntos afectados se verán al generar.";
+        EditorCopy.BuildDeleteWarning(elementKindEs, elementName);
 
     public static string DetectKeyPrefix(ModelPackage package)
     {

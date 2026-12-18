@@ -6,6 +6,7 @@ using Godot;
 using Modeling.Core.Model;
 using Modeling.Edit;
 using Modeling.Edit.Editing;
+using Modeling.Edit.Help;
 
 namespace Game.Editor;
 
@@ -44,13 +45,13 @@ public sealed class ClassInspectorView
 
         if (!_service.IsLoaded)
         {
-            AddMutedLabel("Abre un archivo *.model.json para inspeccionar y editar sus clases.");
+            AddMutedLabel(EditorCopy.InspectorNoSelectionHint);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(selectedClassId))
         {
-            AddMutedLabel("Haz clic en una clase del diagrama para editar su nombre, herencia, atributos y referencias.");
+            AddMutedLabel(EditorCopy.InspectorNoSelectionHint);
             return;
         }
 
@@ -66,7 +67,7 @@ public sealed class ClassInspectorView
         if (cls.IsMarker)
         {
             AddSeparator();
-            AddMutedLabel("Clase marcadora (etiqueta). Sus clases aplicables se conservan intactas al guardar.");
+            AddMutedLabel("Esta caja es una etiqueta marcadora (de sí o no). Sus clases aplicables se conservan al guardar.");
             return;
         }
 
@@ -94,9 +95,14 @@ public sealed class ClassInspectorView
         {
             Text = cls.Name,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            PlaceholderText = "Nombre de clase"
+            PlaceholderText = "Nombre de la clase",
+            TooltipText = EditorCopy.TooltipClassName
         };
-        var renameBtn = new Button { Text = "Renombrar" };
+        var renameBtn = new Button
+        {
+            Text = "Renombrar",
+            TooltipText = EditorCopy.TooltipClassRename
+        };
 
         void CommitRename()
         {
@@ -124,7 +130,11 @@ public sealed class ClassInspectorView
             baseRow.AddThemeConstantOverride("separation", 6);
             baseRow.AddChild(new Label { Text = "Hereda de:" });
 
-            var baseOption = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var baseOption = new OptionButton
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                TooltipText = EditorCopy.TooltipClassBase
+            };
             var baseIds = new List<string?> { null };
             baseOption.AddItem("(Ninguna)");
 
@@ -161,15 +171,16 @@ public sealed class ClassInspectorView
             // Abstract checkbox
             var abstractCheck = new CheckBox
             {
-                Text = "Clase abstracta",
-                ButtonPressed = cls.IsAbstract
+                Text = "Clase abstracta (solo molde base)",
+                ButtonPressed = cls.IsAbstract,
+                TooltipText = EditorCopy.TooltipClassAbstract
             };
             abstractCheck.Toggled += pressed =>
             {
                 TryExecute(() =>
                 {
                     _service.SetClassAbstract(cls.Id, pressed);
-                    _reportStatus($"Clase '{cls.Name}' marcada como {(pressed ? "abstracta" : "concreta")}.", false);
+                    _reportStatus($"'{cls.Name}' marcada como {(pressed ? "molde base (abstracta)" : "clase normal")}.", false);
                 });
             };
             _container.AddChild(abstractCheck);
@@ -177,6 +188,7 @@ public sealed class ClassInspectorView
 
         // Delete class button (always with confirmation)
         var deleteBtn = CreateDangerButton("Borrar clase…");
+        deleteBtn.TooltipText = EditorCopy.TooltipClassDelete;
         deleteBtn.Pressed += () =>
         {
             var impact = _service.GetDeleteClassImpact(cls.Id);
@@ -198,15 +210,19 @@ public sealed class ClassInspectorView
     private void BuildAttributesSection(ClassDefinition cls)
     {
         var headerRow = new HBoxContainer();
-        var title = CreateSectionLabel($"Atributos ({cls.Attributes.Count})");
+        var title = CreateSectionLabel($"Datos / Atributos ({cls.Attributes.Count})");
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        var addBtn = new Button { Text = "+ Atributo" };
+        var addBtn = new Button
+        {
+            Text = "+ Atributo",
+            TooltipText = EditorCopy.TooltipAddAttribute
+        };
         addBtn.Pressed += () =>
         {
             TryExecute(() =>
             {
                 _service.AddAttribute(cls.Id);
-                _reportStatus($"Atributo añadido a '{cls.Name}' con ID y clave automáticos.", false);
+                _reportStatus($"Dato nuevo añadido a '{cls.Name}'. Puedes cambiarle el nombre y tipo a la derecha.", false);
             });
         };
         headerRow.AddChild(title);
@@ -215,7 +231,7 @@ public sealed class ClassInspectorView
 
         if (cls.Attributes.Count == 0)
         {
-            AddMutedLabel("Sin atributos propios.");
+            AddMutedLabel(EditorCopy.InspectorEmptyAttributesHint);
             return;
         }
 
@@ -242,11 +258,16 @@ public sealed class ClassInspectorView
         var nameEdit = new LineEdit
         {
             Text = attr.Name,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = EditorCopy.TooltipAttributeName
         };
-        var renameBtn = new Button { Text = "Renombrar" };
+        var renameBtn = new Button
+        {
+            Text = "Renombrar",
+            TooltipText = EditorCopy.TooltipAttributeRename
+        };
         var deleteBtn = CreateDangerButton("×");
-        deleteBtn.TooltipText = "Borrar atributo";
+        deleteBtn.TooltipText = EditorCopy.TooltipAttributeDelete;
 
         void CommitRename()
         {
@@ -265,15 +286,15 @@ public sealed class ClassInspectorView
         deleteBtn.Pressed += () =>
         {
             string msg =
-                $"¿Seguro que quieres borrar el atributo '{cls.Name}.{attr.Name}'?\n\n" +
-                ModelDefaults.BuildManualDeleteWarning("el atributo", $"{cls.Name}.{attr.Name}");
+                $"¿Quieres borrar el dato '{attr.Name}' de '{cls.Name}'? Desaparecerá de esta clase.\n\n" +
+                "Si alguna regla escrita a mano usa este dato, al generar verás dónde actualizarla.";
             _requestDeleteConfirmation(msg, () =>
             {
                 TryExecute(() =>
                 {
                     var result = _service.DeleteAttribute(cls.Id, attr.Id);
                     _reportStatus(
-                        result.ManualCodeWarning ?? $"Atributo '{attr.Name}' borrado.",
+                        result.ManualCodeWarning ?? $"Dato '{attr.Name}' borrado.",
                         !string.IsNullOrEmpty(result.ManualCodeWarning));
                 });
             });
@@ -287,11 +308,15 @@ public sealed class ClassInspectorView
         // Row 2: Type + Nullable
         var row2 = new HBoxContainer();
         row2.AddThemeConstantOverride("separation", 6);
-        var typeOption = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var typeOption = new OptionButton
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = EditorCopy.TooltipAttributeType
+        };
         int selectedTypeIndex = 0;
         for (int i = 0; i < availableTypes.Count; i++)
         {
-            typeOption.AddItem(availableTypes[i].Name);
+            typeOption.AddItem(FormatFriendlyTypeLabel(availableTypes[i]));
             if (string.Equals(availableTypes[i].Id, attr.TypeId, StringComparison.Ordinal))
             {
                 selectedTypeIndex = i;
@@ -302,7 +327,8 @@ public sealed class ClassInspectorView
         var nullableCheck = new CheckBox
         {
             Text = "Opcional",
-            ButtonPressed = attr.IsNullable
+            ButtonPressed = attr.IsNullable,
+            TooltipText = EditorCopy.TooltipAttributeNullable
         };
 
         typeOption.ItemSelected += index =>
@@ -312,7 +338,7 @@ public sealed class ClassInspectorView
             TryExecute(() =>
             {
                 _service.UpdateAttribute(cls.Id, attr.Id, newTypeId, attr.IsNullable, newDefault);
-                _reportStatus($"Tipo de '{cls.Name}.{attr.Name}' actualizado.", false);
+                _reportStatus($"Tipo de '{attr.Name}' actualizado.", false);
             });
         };
 
@@ -324,7 +350,7 @@ public sealed class ClassInspectorView
             TryExecute(() =>
             {
                 _service.UpdateAttribute(cls.Id, attr.Id, attr.TypeId, pressed, newDefault);
-                _reportStatus($"Nulabilidad de '{cls.Name}.{attr.Name}' actualizada.", false);
+                _reportStatus($"'{attr.Name}' ahora {(pressed ? "puede quedar vacío" : "siempre tendrá un valor")}.", false);
             });
         };
 
@@ -336,16 +362,20 @@ public sealed class ClassInspectorView
         var currentType = availableTypes.FirstOrDefault(t => string.Equals(t.Id, attr.TypeId, StringComparison.Ordinal));
         var row3 = new HBoxContainer();
         row3.AddThemeConstantOverride("separation", 6);
-        row3.AddChild(new Label { Text = "Por defecto:" });
+        row3.AddChild(new Label { Text = "Valor inicial:" });
 
         if (currentType is { IsEnum: true })
         {
-            var enumOption = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var enumOption = new OptionButton
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                TooltipText = EditorCopy.TooltipAttributeDefault
+            };
             var memberIds = new List<string?>();
             if (attr.IsNullable)
             {
                 memberIds.Add(null);
-                enumOption.AddItem("(ninguno)");
+                enumOption.AddItem("(vacío)");
             }
 
             int selectedMember = 0;
@@ -368,7 +398,7 @@ public sealed class ClassInspectorView
                 TryExecute(() =>
                 {
                     _service.UpdateAttribute(cls.Id, attr.Id, attr.TypeId, attr.IsNullable, value);
-                    _reportStatus($"Valor por defecto de '{cls.Name}.{attr.Name}' actualizado.", false);
+                    _reportStatus($"Valor inicial de '{attr.Name}' actualizado.", false);
                 });
             };
             row3.AddChild(enumOption);
@@ -379,9 +409,14 @@ public sealed class ClassInspectorView
             {
                 Text = ModelDefaults.FormatDefaultValueForEditor(_service.Document!.Package, attr),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                PlaceholderText = attr.IsNullable ? "(vacío = null)" : "(valor por defecto)"
+                PlaceholderText = attr.IsNullable ? "(vacío)" : "(valor inicial)",
+                TooltipText = EditorCopy.TooltipAttributeDefault
             };
-            var applyBtn = new Button { Text = "OK" };
+            var applyBtn = new Button
+            {
+                Text = "OK",
+                TooltipText = EditorCopy.TooltipAttributeDefaultApply
+            };
 
             void CommitDefault()
             {
@@ -393,14 +428,14 @@ public sealed class ClassInspectorView
                     out var parsed,
                     out var error))
                 {
-                    _reportStatus(error ?? "Valor por defecto inválido.", true);
+                    _reportStatus(error ?? "El valor inicial escrito no es válido para este tipo.", true);
                     return;
                 }
 
                 TryExecute(() =>
                 {
                     _service.UpdateAttribute(cls.Id, attr.Id, attr.TypeId, attr.IsNullable, parsed);
-                    _reportStatus($"Valor por defecto de '{cls.Name}.{attr.Name}' actualizado.", false);
+                    _reportStatus($"Valor inicial de '{attr.Name}' actualizado.", false);
                 });
             }
 
@@ -417,15 +452,19 @@ public sealed class ClassInspectorView
     private void BuildReferencesSection(ClassDefinition cls)
     {
         var headerRow = new HBoxContainer();
-        var title = CreateSectionLabel($"Referencias ({cls.References.Count})");
+        var title = CreateSectionLabel($"Enlaces / Referencias ({cls.References.Count})");
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        var addBtn = new Button { Text = "+ Referencia" };
+        var addBtn = new Button
+        {
+            Text = "+ Referencia",
+            TooltipText = EditorCopy.TooltipAddReference
+        };
         addBtn.Pressed += () =>
         {
             TryExecute(() =>
             {
                 _service.AddReference(cls.Id);
-                _reportStatus($"Referencia añadida a '{cls.Name}' con valores por defecto razonables.", false);
+                _reportStatus($"Enlace nuevo añadido a '{cls.Name}'. Elige a qué clase apunta y cuántos elementos enlaza.", false);
             });
         };
         headerRow.AddChild(title);
@@ -434,7 +473,7 @@ public sealed class ClassInspectorView
 
         if (cls.References.Count == 0)
         {
-            AddMutedLabel("Sin referencias salientes.");
+            AddMutedLabel(EditorCopy.InspectorEmptyReferencesHint);
             return;
         }
 
@@ -461,11 +500,16 @@ public sealed class ClassInspectorView
         var nameEdit = new LineEdit
         {
             Text = reference.Name,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = EditorCopy.TooltipReferenceName
         };
-        var renameBtn = new Button { Text = "Renombrar" };
+        var renameBtn = new Button
+        {
+            Text = "Renombrar",
+            TooltipText = EditorCopy.TooltipReferenceRename
+        };
         var deleteBtn = CreateDangerButton("×");
-        deleteBtn.TooltipText = "Borrar referencia";
+        deleteBtn.TooltipText = EditorCopy.TooltipReferenceDelete;
 
         void CommitRename()
         {
@@ -485,17 +529,17 @@ public sealed class ClassInspectorView
         {
             string extra = string.IsNullOrWhiteSpace(reference.OppositeReferenceId)
                 ? string.Empty
-                : "\nTambién se desvinculará/limpiará su referencia opuesta.";
+                : " También se limpiará su enlace inverso.";
             string msg =
-                $"¿Seguro que quieres borrar la referencia '{cls.Name}.{reference.Name}'?{extra}\n\n" +
-                ModelDefaults.BuildManualDeleteWarning("la referencia", $"{cls.Name}.{reference.Name}");
+                $"¿Quieres borrar el enlace '{reference.Name}' de '{cls.Name}'? Se eliminará esta conexión.{extra}\n\n" +
+                "Si alguna regla escrita a mano usa este enlace, al generar verás dónde actualizarla.";
             _requestDeleteConfirmation(msg, () =>
             {
                 TryExecute(() =>
                 {
                     var result = _service.DeleteReference(cls.Id, reference.Id);
                     _reportStatus(
-                        result.ManualCodeWarning ?? $"Referencia '{reference.Name}' borrada.",
+                        result.ManualCodeWarning ?? $"Enlace '{reference.Name}' borrado.",
                         !string.IsNullOrEmpty(result.ManualCodeWarning));
                 });
             });
@@ -510,7 +554,7 @@ public sealed class ClassInspectorView
         {
             var derivedNote = new Label
             {
-                Text = "Referencia opuesta derivada (se conserva intacta al guardar).",
+                Text = "Enlace inverso automático (se conserva intacto al guardar).",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             };
             derivedNote.AddThemeColorOverride("font_color", MutedInfoColor);
@@ -521,7 +565,11 @@ public sealed class ClassInspectorView
         // Row 2: Target class + Cardinality
         var row2 = new HBoxContainer();
         row2.AddThemeConstantOverride("separation", 6);
-        var targetOption = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var targetOption = new OptionButton
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = EditorCopy.TooltipReferenceTarget
+        };
         int selectedTarget = 0;
         for (int i = 0; i < targetClasses.Count; i++)
         {
@@ -536,12 +584,15 @@ public sealed class ClassInspectorView
 
         var cardinalities = new[]
         {
-            (ReferenceCardinality.One, "1"),
-            (ReferenceCardinality.ZeroOrOne, "0..1"),
-            (ReferenceCardinality.ZeroOrMany, "0..*"),
-            (ReferenceCardinality.OneOrMany, "1..*")
+            (ReferenceCardinality.One, "1 (obligatorio)"),
+            (ReferenceCardinality.ZeroOrOne, "0..1 (opcional)"),
+            (ReferenceCardinality.ZeroOrMany, "0..* (varios)"),
+            (ReferenceCardinality.OneOrMany, "1..* (al menos uno)")
         };
-        var cardOption = new OptionButton();
+        var cardOption = new OptionButton
+        {
+            TooltipText = EditorCopy.TooltipReferenceCardinality
+        };
         int selectedCard = 0;
         for (int i = 0; i < cardinalities.Length; i++)
         {
@@ -560,7 +611,7 @@ public sealed class ClassInspectorView
             TryExecute(() =>
             {
                 _service.UpdateReference(cls.Id, reference.Id, newTargetId, reference.Cardinality, reference.IsContainment);
-                _reportStatus($"Destino de '{cls.Name}.{reference.Name}' actualizado.", false);
+                _reportStatus($"Destino del enlace '{reference.Name}' actualizado.", false);
             });
         };
 
@@ -570,7 +621,7 @@ public sealed class ClassInspectorView
             TryExecute(() =>
             {
                 _service.UpdateReference(cls.Id, reference.Id, reference.TargetClassId, newCard, reference.IsContainment);
-                _reportStatus($"Cardinalidad de '{cls.Name}.{reference.Name}' actualizada.", false);
+                _reportStatus($"Cantidad del enlace '{reference.Name}' actualizada.", false);
             });
         };
 
@@ -581,15 +632,20 @@ public sealed class ClassInspectorView
         // Row 3: Containment checkbox
         var containmentCheck = new CheckBox
         {
-            Text = "Contención (borrado en cascada)",
-            ButtonPressed = reference.IsContainment
+            Text = "Contención (se borra con el dueño)",
+            ButtonPressed = reference.IsContainment,
+            TooltipText = EditorCopy.TooltipReferenceContainment
         };
         containmentCheck.Toggled += pressed =>
         {
             TryExecute(() =>
             {
                 _service.UpdateReference(cls.Id, reference.Id, reference.TargetClassId, reference.Cardinality, pressed);
-                _reportStatus($"Contención de '{cls.Name}.{reference.Name}' actualizada.", false);
+                _reportStatus(
+                    pressed
+                        ? $"'{reference.Name}' ahora es de contención (los elementos se borrarán junto con '{cls.Name}')."
+                        : $"'{reference.Name}' ahora es un enlace normal.",
+                    false);
             });
         };
         vbox.AddChild(containmentCheck);
@@ -598,7 +654,7 @@ public sealed class ClassInspectorView
         {
             var advNote = new Label
             {
-                Text = "Conserva reglas avanzadas (opuesto / atributos de enlace) al guardar.",
+                Text = "Tiene reglas extra configuradas que se conservan intactas al guardar.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             };
             advNote.AddThemeColorOverride("font_color", MutedInfoColor);
@@ -610,38 +666,55 @@ public sealed class ClassInspectorView
 
     private void BuildReadOnlyValueRelationsSummary(ClassDefinition cls)
     {
-        AddSectionHeader($"Relaciones de valor ({cls.ValueRelations.Count})");
+        AddSectionHeader($"Listas de valores ({cls.ValueRelations.Count})");
         foreach (var vrel in cls.ValueRelations)
         {
-            AddMutedLabel($"≡ {vrel.Name} (solo lectura; se conserva intacta al guardar)");
+            AddMutedLabel($"≡ {vrel.Name} (se conserva intacta al guardar)");
         }
+    }
+
+    private static string FormatFriendlyTypeLabel(TypeOption option)
+    {
+        if (option.IsEnum)
+        {
+            return option.Name.Replace(" (Enum)", " (Opciones)", StringComparison.Ordinal);
+        }
+
+        return option.PrimitiveKind switch
+        {
+            PrimitiveKind.String => "Texto (String)",
+            PrimitiveKind.Int32 => "Número entero (Int32)",
+            PrimitiveKind.Int64 => "Número largo (Int64)",
+            PrimitiveKind.Single or PrimitiveKind.Double or PrimitiveKind.Decimal => $"Número decimal ({option.Name})",
+            PrimitiveKind.Boolean => "Sí / No (Boolean)",
+            _ => option.Name
+        };
     }
 
     private static string BuildDeleteClassMessage(DeleteImpact impact)
     {
-        var lines = new List<string>
-        {
-            $"¿Seguro que quieres borrar la clase '{impact.ElementName}'?"
-        };
-
+        var extras = new List<string>();
         if (impact.AffectedSubclasses > 0)
         {
-            lines.Add($"• Se quitará la herencia en {impact.AffectedSubclasses} subclase(s).");
+            extras.Add($"se quitará la herencia en {impact.AffectedSubclasses} subclase(s)");
         }
 
         if (impact.AffectedIncomingReferences > 0)
         {
-            lines.Add($"• Se eliminarán {impact.AffectedIncomingReferences} referencia(s) entrante(s) que apuntan a esta clase.");
+            extras.Add($"se eliminarán {impact.AffectedIncomingReferences} enlace(s) que apuntaban a ella");
         }
 
         if (impact.AffectedOppositeReferences > 0)
         {
-            lines.Add($"• Se limpiarán {impact.AffectedOppositeReferences} referencia(s) opuesta(s).");
+            extras.Add($"se limpiarán {impact.AffectedOppositeReferences} enlace(s) inversos");
         }
 
-        lines.Add(string.Empty);
-        lines.Add(ModelDefaults.BuildManualDeleteWarning("la clase", impact.ElementName));
-        return string.Join("\n", lines);
+        string consequence = extras.Count == 0
+            ? "Desaparecerá del diagrama."
+            : $"Desaparecerá del diagrama y además {string.Join(", ", extras)}.";
+
+        return $"¿Quieres borrar la clase '{impact.ElementName}'? {consequence}\n\n" +
+               "Si hay reglas escritas a mano que dependan de esta clase, al generar verás dónde actualizarlas.";
     }
 
     private void TryExecute(Action action)
@@ -652,7 +725,7 @@ public sealed class ClassInspectorView
         }
         catch (Exception ex)
         {
-            _reportStatus($"Error: {ex.Message}", true);
+            _reportStatus($"No se pudo aplicar el cambio: {ex.Message}", true);
             Render(_currentClassId);
         }
     }

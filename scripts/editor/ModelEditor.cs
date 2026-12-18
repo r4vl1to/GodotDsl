@@ -5,18 +5,20 @@ using System.IO;
 using Godot;
 using Modeling.Edit;
 using Modeling.Edit.Diagram;
+using Modeling.Edit.Help;
 using Modeling.Edit.Layout;
 using Modeling.Edit.Preferences;
 
 namespace Game.Editor;
 
 /// <summary>
-/// Visual model editor scene controller (Stages A + B) over ModelEditingService.
-/// Keeps all modeling/layout/projection/save logic in Modeling.Edit (pure C#, no Godot, no ECS).
+/// Self-explanatory visual model editor scene controller (Stages A + B) over ModelEditingService.
+/// Keeps all modeling/layout/projection/save/copy logic in Modeling.Edit (pure C#, no Godot, no ECS).
 /// </summary>
 public partial class ModelEditor : Control
 {
     private const float DimmedConnectionActivityAmount = 0.88f;
+    private const string InventorySampleRelativePath = "samples/Pilot.Inventory/inventory.model.json";
 
     private static readonly Color InheritanceColor = new(0.30f, 0.64f, 1.00f);
     private static readonly Color ReferenceColor = new(0.35f, 0.85f, 0.50f);
@@ -42,17 +44,37 @@ public partial class ModelEditor : Control
     private readonly Dictionary<string, GraphNode> _graphNodesByClassId = new(StringComparer.Ordinal);
 
     private VBoxContainer _rootLayout = null!;
+    private Button _newModelButton = null!;
     private Button _openButton = null!;
     private Button _addClassButton = null!;
     private Button _saveButton = null!;
     private Button _autoLayoutButton = null!;
+    private Button _generateButton = null!;
     private Label _pathLabel = null!;
+    private Button _helpButton = null!;
     private HFlowContainer _legendBar = null!;
-    private Label _statusLabel = null!;
+
+    private Control _welcomeOverlay = null!;
+    private Label _welcomeTitle = null!;
+    private Label _welcomeSubtitle = null!;
+    private Label _welcomeHint = null!;
+    private Button _welcomeNewButton = null!;
+    private Button _welcomeOpenButton = null!;
+    private Button _welcomeSampleButton = null!;
+
+    private HSplitContainer _mainSplit = null!;
     private GraphEdit _graphEdit = null!;
+    private Control _emptyCanvasHint = null!;
+    private Label _emptyCanvasLabel = null!;
     private VBoxContainer _inspectorContent = null!;
+    private Label _statusLabel = null!;
+
     private FileDialog _openFileDialog = null!;
+    private FileDialog _saveFileDialog = null!;
     private ConfirmationDialog _confirmDeleteDialog = null!;
+    private AcceptDialog _helpDialog = null!;
+    private Label _helpLabel = null!;
+    private AcceptDialog _generatePreviewDialog = null!;
 
     private ClassInspectorView _inspector = null!;
     private EditorPreferences _preferences = new();
@@ -65,17 +87,37 @@ public partial class ModelEditor : Control
     public override void _Ready()
     {
         _rootLayout = GetNode<VBoxContainer>("RootLayout");
+        _newModelButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/NewModelButton");
         _openButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/OpenButton");
         _addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AddClassButton");
         _saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/SaveButton");
         _autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AutoLayoutButton");
+        _generateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/GenerateButton");
         _pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBarColumn/TopBar/PathLabel");
+        _helpButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/HelpButton");
         _legendBar = GetNode<HFlowContainer>("RootLayout/TopBarPanel/TopBarColumn/LegendBar");
+
+        _welcomeOverlay = GetNode<Control>("RootLayout/WorkspaceStack/WelcomeOverlay");
+        _welcomeTitle = GetNode<Label>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeTitle");
+        _welcomeSubtitle = GetNode<Label>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeSubtitle");
+        _welcomeHint = GetNode<Label>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeHint");
+        _welcomeNewButton = GetNode<Button>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons/WelcomeNewButton");
+        _welcomeOpenButton = GetNode<Button>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons/WelcomeOpenButton");
+        _welcomeSampleButton = GetNode<Button>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons/WelcomeSampleButton");
+
+        _mainSplit = GetNode<HSplitContainer>("RootLayout/WorkspaceStack/MainSplit");
+        _graphEdit = GetNode<GraphEdit>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/GraphEdit");
+        _emptyCanvasHint = GetNode<Control>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint");
+        _emptyCanvasLabel = GetNode<Label>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint/EmptyCanvasLabel");
+        _inspectorContent = GetNode<VBoxContainer>("RootLayout/WorkspaceStack/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
         _statusLabel = GetNode<Label>("RootLayout/StatusBarPanel/StatusLabel");
-        _graphEdit = GetNode<GraphEdit>("RootLayout/MainSplit/GraphEdit");
-        _inspectorContent = GetNode<VBoxContainer>("RootLayout/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
+
         _openFileDialog = GetNode<FileDialog>("OpenFileDialog");
+        _saveFileDialog = GetNode<FileDialog>("SaveFileDialog");
         _confirmDeleteDialog = GetNode<ConfirmationDialog>("ConfirmDeleteDialog");
+        _helpDialog = GetNode<AcceptDialog>("HelpDialog");
+        _helpLabel = GetNode<Label>("HelpDialog/HelpScroll/HelpLabel");
+        _generatePreviewDialog = GetNode<AcceptDialog>("GeneratePreviewDialog");
 
         // Guarantee full-window responsive layout regardless of initial viewport size.
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -90,15 +132,25 @@ public partial class ModelEditor : Control
             SetStatus,
             RequestDeleteConfirmation);
 
+        ConfigureCopyAndTooltips();
         PopulateLegend();
         ConfigureGraphEdit();
         ConfigureDialogs();
 
+        _newModelButton.Pressed += OnNewModelButtonPressed;
         _openButton.Pressed += OnOpenButtonPressed;
         _addClassButton.Pressed += OnAddClassButtonPressed;
         _saveButton.Pressed += OnSaveButtonPressed;
         _autoLayoutButton.Pressed += OnAutoLayoutButtonPressed;
-        _openFileDialog.FileSelected += OnFileSelected;
+        _generateButton.Pressed += OnGenerateButtonPressed;
+        _helpButton.Pressed += OnHelpButtonPressed;
+
+        _welcomeNewButton.Pressed += OnNewModelButtonPressed;
+        _welcomeOpenButton.Pressed += OnOpenButtonPressed;
+        _welcomeSampleButton.Pressed += OnOpenInventorySamplePressed;
+
+        _openFileDialog.FileSelected += OnOpenFileSelected;
+        _saveFileDialog.FileSelected += OnSaveFileSelected;
         _confirmDeleteDialog.Confirmed += OnDeleteConfirmed;
         _graphEdit.NodeSelected += OnGraphNodeSelected;
         _graphEdit.NodeDeselected += OnGraphNodeDeselected;
@@ -106,6 +158,7 @@ public partial class ModelEditor : Control
         _editingService.Changed += OnModelChanged;
         _editingService.DirtyStateChanged += UpdateHeaderState;
 
+        UpdateWorkspaceVisibility();
         UpdateHeaderState();
         _inspector.Render(null);
         TryLoadFromCommandLineArgs();
@@ -127,28 +180,76 @@ public partial class ModelEditor : Control
 
             var snapshot = _editingService.BuildDiagramProjection();
             SetStatus(
-                $"Modelo '{snapshot.PackageName}' cargado: {snapshot.Nodes.Count} clases, {snapshot.Edges.Count} conexiones.",
+                $"Modelo '{snapshot.PackageName}' abierto ({snapshot.Nodes.Count} clases, {snapshot.Edges.Count} conexiones). Haz clic en una caja para editarla.",
                 isWarning: false);
         }
         catch (Exception ex)
         {
-            SetStatus($"Error al abrir '{path}': {ex.Message}", isWarning: true);
+            SetStatus($"No se pudo abrir el modelo: {ex.Message}", isWarning: true);
             GD.PushError($"[ModelEditor] Error loading model '{path}': {ex}");
         }
     }
 
-    private void PopulateLegend()
+    private void ConfigureCopyAndTooltips()
     {
-        AddLegendChip("● Herencia", InheritanceColor);
-        AddLegendChip("● Referencia", ReferenceColor);
-        AddLegendChip("● Contención", ContainmentColor);
-        AddLegendChip("● Derivada", DerivedReferenceColor);
-        AddLegendChip("● Marcadora", MarkerColor);
+        // Toolbar tooltips
+        _newModelButton.TooltipText = EditorCopy.TooltipNewModel;
+        _openButton.TooltipText = EditorCopy.TooltipOpenModel;
+        _addClassButton.TooltipText = EditorCopy.TooltipAddClass;
+        _saveButton.TooltipText = EditorCopy.TooltipSave;
+        _autoLayoutButton.TooltipText = EditorCopy.TooltipAutoLayout;
+        _generateButton.TooltipText = EditorCopy.TooltipGenerate;
+        _helpButton.TooltipText = EditorCopy.TooltipHelp;
+
+        // Welcome screen
+        _welcomeTitle.Text = EditorCopy.WelcomeTitle;
+        _welcomeSubtitle.Text = EditorCopy.WelcomeSubtitle;
+        _welcomeSubtitle.AddThemeColorOverride("font_color", AttributeTextColor);
+        _welcomeHint.Text = EditorCopy.WelcomeHint;
+        _welcomeHint.AddThemeColorOverride("font_color", MutedTextColor);
+
+        _welcomeNewButton.TooltipText = EditorCopy.TooltipNewModel;
+        _welcomeOpenButton.TooltipText = EditorCopy.TooltipOpenModel;
+        _welcomeSampleButton.TooltipText =
+            "Abre el modelo de ejemplo de Inventario (Personaje, Objeto, Equipamiento y Gremio) para explorar cómo funciona.";
+
+        string samplePath = ResolveInventorySamplePath();
+        _welcomeSampleButton.Disabled = !File.Exists(samplePath);
+
+        // Empty canvas hint
+        _emptyCanvasLabel.Text = EditorCopy.EmptyModelCanvasHint;
+        _emptyCanvasLabel.AddThemeColorOverride("font_color", MutedTextColor);
+
+        // Integrated help guide and Generate preview dialog
+        _helpDialog.Title = EditorCopy.HelpDialogTitle;
+        _helpLabel.Text = EditorCopy.HelpGuideText;
+        _generatePreviewDialog.Title = EditorCopy.GeneratePreviewTitle;
+        _generatePreviewDialog.DialogText = EditorCopy.GeneratePreviewBody;
     }
 
-    private void AddLegendChip(string text, Color color)
+    private void PopulateLegend()
     {
-        var label = new Label { Text = text };
+        AddLegendChip(EditorCopy.LegendInheritanceText, InheritanceColor, EditorCopy.LegendInheritanceTooltip);
+        AddLegendChip(EditorCopy.LegendReferenceText, ReferenceColor, EditorCopy.LegendReferenceTooltip);
+        AddLegendChip(EditorCopy.LegendContainmentText, ContainmentColor, EditorCopy.LegendContainmentTooltip);
+        AddLegendChip(EditorCopy.LegendDerivedText, DerivedReferenceColor, EditorCopy.LegendDerivedTooltip);
+        AddLegendChip(EditorCopy.LegendMarkerText, MarkerColor, EditorCopy.LegendMarkerTooltip);
+
+        var tipHint = new Label { Text = "(Pasa el ratón por cada color para ver qué significa)" };
+        tipHint.AddThemeColorOverride("font_color", MutedTextColor);
+        _legendBar.AddChild(tipHint);
+    }
+
+    private void AddLegendChip(string text, Color color, string tooltip)
+    {
+        var label = new Label
+        {
+            Text = text,
+            TooltipText = tooltip,
+            // Stop mouse filter is required on Label so hover tooltips appear in Godot.
+            MouseFilter = MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = CursorShape.Help
+        };
         label.AddThemeColorOverride("font_color", color);
         _legendBar.AddChild(label);
     }
@@ -170,18 +271,24 @@ public partial class ModelEditor : Control
     {
         _openFileDialog.FileMode = FileDialog.FileModeEnum.OpenFile;
         _openFileDialog.Access = FileDialog.AccessEnum.Filesystem;
-        _openFileDialog.Filters = ["*.model.json ; Modelos de dominio (*.model.json)"];
-        ApplyInitialOpenDirectory();
+        _openFileDialog.Filters = ["*.model.json ; Modelos (*.model.json)"];
+
+        _saveFileDialog.FileMode = FileDialog.FileModeEnum.SaveFile;
+        _saveFileDialog.Access = FileDialog.AccessEnum.Filesystem;
+        _saveFileDialog.Filters = ["*.model.json ; Modelos (*.model.json)"];
+
+        ApplyInitialDialogDirectory(_openFileDialog);
+        ApplyInitialDialogDirectory(_saveFileDialog);
 
         _confirmDeleteDialog.OkButtonText = "Borrar";
         _confirmDeleteDialog.CancelButtonText = "Cancelar";
     }
 
-    private void ApplyInitialOpenDirectory()
+    private void ApplyInitialDialogDirectory(FileDialog dialog)
     {
         string samplesDir = ProjectSettings.GlobalizePath("res://samples");
         string rootDir = ProjectSettings.GlobalizePath("res://");
-        _openFileDialog.CurrentDir = EditorPreferencesStore.ResolveInitialDirectory(
+        dialog.CurrentDir = EditorPreferencesStore.ResolveInitialDirectory(
             _preferences.LastOpenedDirectory,
             samplesDir,
             rootDir);
@@ -197,6 +304,7 @@ public partial class ModelEditor : Control
 
         _preferences.LastOpenedDirectory = directory;
         _openFileDialog.CurrentDir = directory;
+        _saveFileDialog.CurrentDir = directory;
         try
         {
             EditorPreferencesStore.Save(_preferencesPath, _preferences);
@@ -206,6 +314,9 @@ public partial class ModelEditor : Control
             GD.PushWarning($"[ModelEditor] Could not persist preferences: {ex.Message}");
         }
     }
+
+    private string ResolveInventorySamplePath() =>
+        Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), InventorySampleRelativePath));
 
     private void TryLoadFromCommandLineArgs()
     {
@@ -224,10 +335,29 @@ public partial class ModelEditor : Control
         }
     }
 
+    private void OnNewModelButtonPressed()
+    {
+        _selectedClassId = null;
+        _editingService.CreateNew("MiModelo");
+        SetStatus("Modelo nuevo creado. Pulsa «+ Nueva clase» arriba para añadir tu primera clase.", isWarning: false);
+    }
+
     private void OnOpenButtonPressed()
     {
-        ApplyInitialOpenDirectory();
+        ApplyInitialDialogDirectory(_openFileDialog);
         _openFileDialog.PopupCentered();
+    }
+
+    private void OnOpenInventorySamplePressed()
+    {
+        string samplePath = ResolveInventorySamplePath();
+        if (!File.Exists(samplePath))
+        {
+            SetStatus("No se encontró el ejemplo de Inventario en el proyecto.", isWarning: true);
+            return;
+        }
+
+        OpenModelFile(samplePath);
     }
 
     private void OnAddClassButtonPressed()
@@ -241,11 +371,11 @@ public partial class ModelEditor : Control
         {
             var result = _editingService.AddClass();
             SelectClass(result.ElementId);
-            SetStatus("Clase nueva añadida con ID y clave automáticos.", isWarning: false);
+            SetStatus("Clase nueva añadida. Cambia su nombre y pulsa «+ Atributo» o «+ Referencia» a la derecha.", isWarning: false);
         }
         catch (Exception ex)
         {
-            SetStatus($"Error al añadir clase: {ex.Message}", isWarning: true);
+            SetStatus($"No se pudo añadir la clase: {ex.Message}", isWarning: true);
         }
     }
 
@@ -256,20 +386,55 @@ public partial class ModelEditor : Control
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            ApplyInitialDialogDirectory(_saveFileDialog);
+            _saveFileDialog.CurrentFile = "mi_modelo.model.json";
+            _saveFileDialog.PopupCentered();
+            return;
+        }
+
+        SaveToCurrentPath();
+    }
+
+    private void SaveToCurrentPath()
+    {
         try
         {
             var saveResult = _editingService.Save();
+            RememberOpenedDirectory(saveResult.ModelPath);
             string backupInfo = saveResult.ModelBackupPath is not null
-                ? " (copia .bak conservada)"
+                ? " Se ha conservado una copia de seguridad de la versión anterior."
                 : string.Empty;
-            SetStatus(
-                $"Guardado: {Path.GetFileName(saveResult.ModelPath)} y {Path.GetFileName(saveResult.LayoutPath)}{backupInfo}.",
-                isWarning: false);
+            SetStatus($"Modelo guardado correctamente.{backupInfo}", isWarning: false);
         }
         catch (Exception ex)
         {
-            SetStatus($"Error al guardar: {ex.Message}", isWarning: true);
+            SetStatus($"No se pudo guardar: {ex.Message}", isWarning: true);
             GD.PushError($"[ModelEditor] Error saving model: {ex}");
+        }
+    }
+
+    private void OnSaveFileSelected(string path)
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            var saveResult = _editingService.SaveAs(path);
+            RememberOpenedDirectory(saveResult.ModelPath);
+            string backupInfo = saveResult.ModelBackupPath is not null
+                ? " Se ha conservado una copia de seguridad de la versión anterior."
+                : string.Empty;
+            SetStatus($"Modelo guardado en '{Path.GetFileName(saveResult.ModelPath)}'.{backupInfo}", isWarning: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"No se pudo guardar: {ex.Message}", isWarning: true);
+            GD.PushError($"[ModelEditor] Error saving model as '{path}': {ex}");
         }
     }
 
@@ -282,10 +447,20 @@ public partial class ModelEditor : Control
 
         var measuredSizes = CollectMeasuredGraphNodeSizes();
         _editingService.RecomputeAutoLayout(measuredSizes);
-        SetStatus("Diseño reorganizado por niveles de herencia sin solapamientos.", isWarning: false);
+        SetStatus("Cajas reorganizadas automáticamente sin solapamientos.", isWarning: false);
     }
 
-    private void OnFileSelected(string path)
+    private void OnGenerateButtonPressed()
+    {
+        _generatePreviewDialog.PopupCentered();
+    }
+
+    private void OnHelpButtonPressed()
+    {
+        _helpDialog.PopupCentered();
+    }
+
+    private void OnOpenFileSelected(string path)
     {
         OpenModelFile(path);
     }
@@ -337,6 +512,7 @@ public partial class ModelEditor : Control
 
     private void OnModelChanged()
     {
+        UpdateWorkspaceVisibility();
         if (!_editingService.IsLoaded)
         {
             return;
@@ -352,18 +528,31 @@ public partial class ModelEditor : Control
         _inspector.Render(_selectedClassId);
     }
 
+    private void UpdateWorkspaceVisibility()
+    {
+        bool loaded = _editingService.IsLoaded;
+        _welcomeOverlay.Visible = !loaded;
+        _mainSplit.Visible = loaded;
+        _emptyCanvasHint.Visible = loaded && (_editingService.Document?.Package.Classes.Count ?? 0) == 0;
+    }
+
     private void UpdateHeaderState()
     {
         bool loaded = _editingService.IsLoaded;
         _addClassButton.Disabled = !loaded;
         _saveButton.Disabled = !loaded;
         _autoLayoutButton.Disabled = !loaded;
+        _generateButton.Disabled = !loaded;
 
         string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
         _saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
-        string pathText = loaded
-            ? $"{_editingService.ModelPath ?? "(sin archivo)"}{dirtySuffix}"
-            : "Ningún modelo abierto";
+
+        string pathText = !loaded
+            ? "Ningún modelo abierto"
+            : string.IsNullOrWhiteSpace(_editingService.ModelPath)
+                ? $"Modelo nuevo (sin guardar){dirtySuffix}"
+                : $"{_editingService.ModelPath}{dirtySuffix}";
+
         _pathLabel.Text = pathText;
         _pathLabel.TooltipText = pathText;
     }
@@ -445,6 +634,7 @@ public partial class ModelEditor : Control
                 }
             }
 
+            _emptyCanvasHint.Visible = snapshot.Nodes.Count == 0;
             ApplySelectionHighlight();
         }
         finally
@@ -625,6 +815,7 @@ public partial class ModelEditor : Control
             ? GetPortColor(row.RightPortKind.Value).Lightened(0.18f)
             : ReferenceColor,
         DiagramRowKind.MarkerTarget => MarkerColor.Lightened(0.22f),
+        DiagramRowKind.EmptyHint => MutedTextColor,
         _ => AttributeTextColor
     };
 

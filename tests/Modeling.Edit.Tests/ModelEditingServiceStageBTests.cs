@@ -134,7 +134,7 @@ public sealed class ModelEditingServiceStageBTests
         Assert.Equal(originalTagKey, pet.TagSerializationKey);
         Assert.Equal("Companion", pet.Name);
         Assert.NotNull(renameResult.ManualCodeWarning);
-        Assert.Contains("Manual/", renameResult.ManualCodeWarning);
+        Assert.Contains("al generar", renameResult.ManualCodeWarning);
         AssertModelValid(service.Document!);
 
         // Delete Item: check impact and cascade cleanup (Equipment base, Character backpack/bank refs, layout)
@@ -145,7 +145,7 @@ public sealed class ModelEditingServiceStageBTests
 
         var deleteResult = service.DeleteClass("cls_item");
         Assert.NotNull(deleteResult.ManualCodeWarning);
-        Assert.Contains("Manual/", deleteResult.ManualCodeWarning);
+        Assert.Contains("al generar", deleteResult.ManualCodeWarning);
         Assert.Null(service.GetClass("cls_item"));
         Assert.False(service.Layout.Nodes.ContainsKey("cls_item"));
         Assert.Null(service.GetClass("cls_equipment")!.BaseClassId);
@@ -185,7 +185,7 @@ public sealed class ModelEditingServiceStageBTests
         Assert.Equal("Years", ageAttr.Name);
         Assert.Equal("age", ageAttr.SerializationKey);
         Assert.NotNull(renameResult.ManualCodeWarning);
-        Assert.Contains("Manual/", renameResult.ManualCodeWarning);
+        Assert.Contains("al generar", renameResult.ManualCodeWarning);
         AssertModelValid(service.Document!);
 
         // Update type to enum
@@ -197,7 +197,7 @@ public sealed class ModelEditingServiceStageBTests
         // Deleting Equipment.Slot clears EquippedItems.Slot's SourceTargetAttributeId so validation remains valid.
         var deleteResult = service.DeleteAttribute("cls_equipment", "attr_equip_slot");
         Assert.NotNull(deleteResult.ManualCodeWarning);
-        Assert.Contains("Manual/", deleteResult.ManualCodeWarning);
+        Assert.Contains("al generar", deleteResult.ManualCodeWarning);
 
         var equippedRef = service.GetClass("cls_character")!.References.Single(r => r.Id == "ref_character_equipped_items");
         Assert.Null(equippedRef.LinkAttributes![0].SourceTargetAttributeId);
@@ -248,13 +248,13 @@ public sealed class ModelEditingServiceStageBTests
         Assert.Equal("FavoriteToy", ownerRef.Name);
         Assert.Equal(keyBeforeRename, ownerRef.SerializationKey);
         Assert.NotNull(renameResult.ManualCodeWarning);
-        Assert.Contains("Manual/", renameResult.ManualCodeWarning);
+        Assert.Contains("al generar", renameResult.ManualCodeWarning);
         AssertModelValid(service.Document!);
 
         // Deleting Character.Guild also removes its derived opposite Guild.Members so the model stays valid.
         var delOppResult = service.DeleteReference("cls_character", "ref_character_guild");
         Assert.NotNull(delOppResult.ManualCodeWarning);
-        Assert.Contains("Manual/", delOppResult.ManualCodeWarning);
+        Assert.Contains("al generar", delOppResult.ManualCodeWarning);
         Assert.DoesNotContain(service.GetClass("cls_guild")!.References, r => r.Id == "ref_guild_members");
         AssertModelValid(service.Document!);
     }

@@ -18,7 +18,8 @@ public enum DiagramRowKind
     Attribute,
     ValueRelation,
     Reference,
-    MarkerTarget
+    MarkerTarget,
+    EmptyHint
 }
 
 public enum DiagramEdgeKind

@@ -37,11 +37,49 @@ public sealed class ModelEditingService
     /// </summary>
     public event Action? DirtyStateChanged;
 
+    public void CreateNew(string packageName = "MiModelo")
+    {
+        string finalName = string.IsNullOrWhiteSpace(packageName) ? "MiModelo" : packageName.Trim();
+        string pkgSlug = ModelDefaults.ToSnakeCase(finalName);
+        if (string.IsNullOrEmpty(pkgSlug))
+        {
+            pkgSlug = "mi_modelo";
+        }
+
+        var document = new ModelDocument
+        {
+            SchemaVersion = ModelDocument.CurrentSchemaVersion,
+            Package = new ModelPackage
+            {
+                Id = $"pkg_{pkgSlug}",
+                Name = finalName,
+                DataTypes =
+                [
+                    new DataTypeDefinition { Id = "dt_string", Name = "String", PrimitiveKind = PrimitiveKind.String },
+                    new DataTypeDefinition { Id = "dt_int32", Name = "Int32", PrimitiveKind = PrimitiveKind.Int32 },
+                    new DataTypeDefinition { Id = "dt_double", Name = "Double", PrimitiveKind = PrimitiveKind.Double },
+                    new DataTypeDefinition { Id = "dt_bool", Name = "Boolean", PrimitiveKind = PrimitiveKind.Boolean }
+                ]
+            }
+        };
+
+        Document = document;
+        Layout = new DiagramLayout();
+        ModelPath = null;
+        LayoutPath = null;
+        IsDirty = true;
+        LastWarning = null;
+
+        NotifyChanged();
+        NotifyDirtyStateChanged();
+    }
+
     public void LoadFromFile(string modelPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
-        string fullModelPath = Path.GetFullPath(modelPath);
+        string normalizedPath = EnsureModelExtension(modelPath);
+        string fullModelPath = Path.GetFullPath(normalizedPath);
         string layoutPath = LayoutSerializer.GetDefaultLayoutPath(fullModelPath);
 
         var document = ModelSerializer.LoadFromFile(fullModelPath);
@@ -608,7 +646,8 @@ public sealed class ModelEditingService
         EnsureLoaded();
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
-        string fullModelPath = Path.GetFullPath(modelPath);
+        string normalizedPath = EnsureModelExtension(modelPath);
+        string fullModelPath = Path.GetFullPath(normalizedPath);
         string fullLayoutPath = LayoutSerializer.GetDefaultLayoutPath(fullModelPath);
 
         string? modelBackupPath = CreateBackupIfExists(fullModelPath);
@@ -794,6 +833,22 @@ public sealed class ModelEditingService
             : AutoLayoutCalculator.StartX;
 
         return new NodePosition(MathF.Round(maxRight + AutoLayoutCalculator.HorizontalGap), AutoLayoutCalculator.StartY);
+    }
+
+    public static string EnsureModelExtension(string modelPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        if (modelPath.EndsWith(".model.json", StringComparison.OrdinalIgnoreCase))
+        {
+            return modelPath;
+        }
+
+        if (modelPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return modelPath[..^5] + ".model.json";
+        }
+
+        return modelPath + ".model.json";
     }
 
     private static string? CreateBackupIfExists(string targetPath)
