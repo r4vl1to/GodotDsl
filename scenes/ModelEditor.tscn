@@ -1,0 +1,68 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/editor/ModelEditor.cs" id="1_model_editor"]
+
+[node name="ModelEditor" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_model_editor")
+
+[node name="RootLayout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TopBarPanel" type="PanelContainer" parent="RootLayout"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="RootLayout/TopBarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OpenButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+text = "Abrir modelo…"
+
+[node name="AutoLayoutButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Reorganizar"
+
+[node name="PathLabel" type="Label" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ningún modelo abierto"
+text_overrun_behavior = 3
+
+[node name="LegendLabel" type="Label" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+text = "Azul: Herencia  |  Verde: Referencia  |  Naranja: Contención  |  Gris: Derivada  |  Violeta: Marcadora"
+
+[node name="GraphEdit" type="GraphEdit" parent="RootLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+show_grid = true
+minimap_enabled = true
+connection_lines_thickness = 3.0
+
+[node name="StatusBarPanel" type="PanelContainer" parent="RootLayout"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="RootLayout/StatusBarPanel"]
+layout_mode = 2
+text = "Listo. Pulsa «Abrir modelo…» para abrir un archivo *.model.json (solo lectura)."
+
+[node name="OpenFileDialog" type="FileDialog" parent="."]
+title = "Abrir modelo (*.model.json)"
+initial_position = 2
+size = Vector2i(760, 520)
+ok_button_text = "Abrir"
+file_mode = 0
+access = 2

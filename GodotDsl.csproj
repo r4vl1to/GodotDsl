@@ -13,6 +13,9 @@
     <PackageReference Include="Friflo.Engine.ECS.Boost" Version="3.6.0" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="src\Modeling.Edit\Modeling.Edit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Las plantillas de Godot y los subproyectos .NET separados no deben compilarse aquí. -->
     <Compile Remove="script_templates/**;src/**;samples/**;tests/**" />
   </ItemGroup>
