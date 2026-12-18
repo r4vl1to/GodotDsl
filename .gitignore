@@ -9,6 +9,7 @@ obj/
 mono_crash.*
 *.user
 *.old
+*.bak
 
 # IDEs
 .vs/

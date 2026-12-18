@@ -6,6 +6,7 @@ using Godot;
 using Modeling.Edit;
 using Modeling.Edit.Diagram;
 using Modeling.Edit.Layout;
+using Modeling.Edit.Preferences;
 
 namespace Game.Editor;
 
@@ -15,11 +16,14 @@ namespace Game.Editor;
 /// </summary>
 public partial class ModelEditor : Control
 {
+    private const float DimmedConnectionActivityAmount = 0.88f;
+
     private static readonly Color InheritanceColor = new(0.30f, 0.64f, 1.00f);
     private static readonly Color ReferenceColor = new(0.35f, 0.85f, 0.50f);
     private static readonly Color ContainmentColor = new(1.00f, 0.72f, 0.30f);
     private static readonly Color DerivedReferenceColor = new(0.62f, 0.72f, 0.84f);
     private static readonly Color MarkerColor = new(0.78f, 0.49f, 1.00f);
+    private static readonly Color DimmedConnectionTargetColor = new(0.22f, 0.25f, 0.30f, 0.14f);
 
     private static readonly Color TitlebarConcreteColor = new(0.18f, 0.36f, 0.31f);
     private static readonly Color TitlebarAbstractColor = new(0.20f, 0.38f, 0.58f);
@@ -34,13 +38,16 @@ public partial class ModelEditor : Control
 
     private readonly ModelEditingService _editingService = new();
     private readonly Dictionary<StringName, string> _classIdByNodeName = new();
+    private readonly Dictionary<string, StringName> _nodeNamesByClassId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GraphNode> _graphNodesByClassId = new(StringComparer.Ordinal);
 
+    private VBoxContainer _rootLayout = null!;
     private Button _openButton = null!;
     private Button _addClassButton = null!;
     private Button _saveButton = null!;
     private Button _autoLayoutButton = null!;
     private Label _pathLabel = null!;
+    private HFlowContainer _legendBar = null!;
     private Label _statusLabel = null!;
     private GraphEdit _graphEdit = null!;
     private VBoxContainer _inspectorContent = null!;
@@ -48,22 +55,34 @@ public partial class ModelEditor : Control
     private ConfirmationDialog _confirmDeleteDialog = null!;
 
     private ClassInspectorView _inspector = null!;
+    private EditorPreferences _preferences = new();
+    private string _preferencesPath = string.Empty;
+    private DiagramSnapshot? _lastSnapshot;
     private string? _selectedClassId;
     private Action? _pendingDeleteAction;
     private bool _isRendering;
 
     public override void _Ready()
     {
-        _openButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/OpenButton");
-        _addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/AddClassButton");
-        _saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/SaveButton");
-        _autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/AutoLayoutButton");
-        _pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBar/PathLabel");
+        _rootLayout = GetNode<VBoxContainer>("RootLayout");
+        _openButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/OpenButton");
+        _addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AddClassButton");
+        _saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/SaveButton");
+        _autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AutoLayoutButton");
+        _pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBarColumn/TopBar/PathLabel");
+        _legendBar = GetNode<HFlowContainer>("RootLayout/TopBarPanel/TopBarColumn/LegendBar");
         _statusLabel = GetNode<Label>("RootLayout/StatusBarPanel/StatusLabel");
         _graphEdit = GetNode<GraphEdit>("RootLayout/MainSplit/GraphEdit");
         _inspectorContent = GetNode<VBoxContainer>("RootLayout/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
         _openFileDialog = GetNode<FileDialog>("OpenFileDialog");
         _confirmDeleteDialog = GetNode<ConfirmationDialog>("ConfirmDeleteDialog");
+
+        // Guarantee full-window responsive layout regardless of initial viewport size.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _rootLayout.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        _preferencesPath = Path.Combine(OS.GetUserDataDir(), "editor_preferences.json");
+        _preferences = EditorPreferencesStore.LoadOrDefault(_preferencesPath);
 
         _inspector = new ClassInspectorView(
             _inspectorContent,
@@ -71,6 +90,7 @@ public partial class ModelEditor : Control
             SetStatus,
             RequestDeleteConfirmation);
 
+        PopulateLegend();
         ConfigureGraphEdit();
         ConfigureDialogs();
 
@@ -103,6 +123,8 @@ public partial class ModelEditor : Control
         {
             _selectedClassId = null;
             _editingService.LoadFromFile(path);
+            RememberOpenedDirectory(_editingService.ModelPath ?? path);
+
             var snapshot = _editingService.BuildDiagramProjection();
             SetStatus(
                 $"Modelo '{snapshot.PackageName}' cargado: {snapshot.Nodes.Count} clases, {snapshot.Edges.Count} conexiones.",
@@ -115,6 +137,22 @@ public partial class ModelEditor : Control
         }
     }
 
+    private void PopulateLegend()
+    {
+        AddLegendChip("● Herencia", InheritanceColor);
+        AddLegendChip("● Referencia", ReferenceColor);
+        AddLegendChip("● Contención", ContainmentColor);
+        AddLegendChip("● Derivada", DerivedReferenceColor);
+        AddLegendChip("● Marcadora", MarkerColor);
+    }
+
+    private void AddLegendChip(string text, Color color)
+    {
+        var label = new Label { Text = text };
+        label.AddThemeColorOverride("font_color", color);
+        _legendBar.AddChild(label);
+    }
+
     private void ConfigureGraphEdit()
     {
         _graphEdit.RightDisconnects = false;
@@ -123,6 +161,9 @@ public partial class ModelEditor : Control
         _graphEdit.ShowGrid = true;
         _graphEdit.MinimapEnabled = true;
         _graphEdit.ConnectionLinesThickness = 3.0f;
+
+        // Use GraphEdit's per-connection activity interpolation to dim non-selected edges cleanly.
+        _graphEdit.AddThemeColorOverride("activity", DimmedConnectionTargetColor);
     }
 
     private void ConfigureDialogs()
@@ -130,14 +171,40 @@ public partial class ModelEditor : Control
         _openFileDialog.FileMode = FileDialog.FileModeEnum.OpenFile;
         _openFileDialog.Access = FileDialog.AccessEnum.Filesystem;
         _openFileDialog.Filters = ["*.model.json ; Modelos de dominio (*.model.json)"];
-
-        string samplesDir = ProjectSettings.GlobalizePath("res://samples");
-        _openFileDialog.CurrentDir = Directory.Exists(samplesDir)
-            ? samplesDir
-            : ProjectSettings.GlobalizePath("res://");
+        ApplyInitialOpenDirectory();
 
         _confirmDeleteDialog.OkButtonText = "Borrar";
         _confirmDeleteDialog.CancelButtonText = "Cancelar";
+    }
+
+    private void ApplyInitialOpenDirectory()
+    {
+        string samplesDir = ProjectSettings.GlobalizePath("res://samples");
+        string rootDir = ProjectSettings.GlobalizePath("res://");
+        _openFileDialog.CurrentDir = EditorPreferencesStore.ResolveInitialDirectory(
+            _preferences.LastOpenedDirectory,
+            samplesDir,
+            rootDir);
+    }
+
+    private void RememberOpenedDirectory(string filePath)
+    {
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return;
+        }
+
+        _preferences.LastOpenedDirectory = directory;
+        _openFileDialog.CurrentDir = directory;
+        try
+        {
+            EditorPreferencesStore.Save(_preferencesPath, _preferences);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[ModelEditor] Could not persist preferences: {ex.Message}");
+        }
     }
 
     private void TryLoadFromCommandLineArgs()
@@ -159,6 +226,7 @@ public partial class ModelEditor : Control
 
     private void OnOpenButtonPressed()
     {
+        ApplyInitialOpenDirectory();
         _openFileDialog.PopupCentered();
     }
 
@@ -246,6 +314,7 @@ public partial class ModelEditor : Control
         if (_classIdByNodeName.TryGetValue(node.Name, out var classId))
         {
             _selectedClassId = classId;
+            ApplySelectionHighlight();
             _inspector.Render(_selectedClassId);
         }
     }
@@ -261,6 +330,7 @@ public partial class ModelEditor : Control
             string.Equals(_selectedClassId, classId, StringComparison.Ordinal))
         {
             _selectedClassId = null;
+            ApplySelectionHighlight();
             _inspector.Render(null);
         }
     }
@@ -291,14 +361,17 @@ public partial class ModelEditor : Control
 
         string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
         _saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
-        _pathLabel.Text = loaded
+        string pathText = loaded
             ? $"{_editingService.ModelPath ?? "(sin archivo)"}{dirtySuffix}"
             : "Ningún modelo abierto";
+        _pathLabel.Text = pathText;
+        _pathLabel.TooltipText = pathText;
     }
 
     private void SetStatus(string message, bool isWarning)
     {
         _statusLabel.Text = message;
+        _statusLabel.TooltipText = message;
         _statusLabel.AddThemeColorOverride("font_color", isWarning ? StatusWarningColor : StatusNormalColor);
     }
 
@@ -321,6 +394,7 @@ public partial class ModelEditor : Control
             _isRendering = false;
         }
 
+        ApplySelectionHighlight();
         _inspector.Render(_selectedClassId);
     }
 
@@ -344,15 +418,15 @@ public partial class ModelEditor : Control
         try
         {
             var snapshot = _editingService.BuildDiagramProjection();
+            _lastSnapshot = snapshot;
             ClearGraphNodes();
 
-            var nodeNamesByClassId = new Dictionary<string, StringName>(StringComparer.Ordinal);
             foreach (var nodeView in snapshot.Nodes)
             {
                 var graphNode = BuildGraphNode(nodeView);
                 _graphEdit.AddChild(graphNode);
 
-                nodeNamesByClassId[nodeView.ClassId] = graphNode.Name;
+                _nodeNamesByClassId[nodeView.ClassId] = graphNode.Name;
                 _classIdByNodeName[graphNode.Name] = nodeView.ClassId;
                 _graphNodesByClassId[nodeView.ClassId] = graphNode;
 
@@ -364,12 +438,14 @@ public partial class ModelEditor : Control
 
             foreach (var edge in snapshot.Edges)
             {
-                if (nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
-                    nodeNamesByClassId.TryGetValue(edge.ToClassId, out var toName))
+                if (_nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
+                    _nodeNamesByClassId.TryGetValue(edge.ToClassId, out var toName))
                 {
                     _graphEdit.ConnectNode(fromName, edge.FromPort, toName, edge.ToPort);
                 }
             }
+
+            ApplySelectionHighlight();
         }
         finally
         {
@@ -377,10 +453,60 @@ public partial class ModelEditor : Control
         }
     }
 
+    private void ApplySelectionHighlight()
+    {
+        if (_lastSnapshot is null)
+        {
+            return;
+        }
+
+        var highlight = DiagramHighlighter.Compute(_lastSnapshot, _selectedClassId);
+
+        // Highlight incident connections (activity = 0 -> full vivid color) and dim all others (activity = 0.88).
+        foreach (var edge in _lastSnapshot.Edges)
+        {
+            if (_nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
+                _nodeNamesByClassId.TryGetValue(edge.ToClassId, out var toName))
+            {
+                float activity = highlight.IsEdgeDimmed(edge.Id) ? DimmedConnectionActivityAmount : 0.0f;
+                _graphEdit.SetConnectionActivity(fromName, edge.FromPort, toName, edge.ToPort, activity);
+            }
+        }
+
+        // Brighten ports on the selected class so incident wires pop even more while keeping their semantic colors.
+        foreach (var nodeView in _lastSnapshot.Nodes)
+        {
+            if (!_graphNodesByClassId.TryGetValue(nodeView.ClassId, out var graphNode) ||
+                !GodotObject.IsInstanceValid(graphNode))
+            {
+                continue;
+            }
+
+            bool isSelected = highlight.HasSelection &&
+                string.Equals(nodeView.ClassId, highlight.SelectedClassId, StringComparison.Ordinal);
+
+            foreach (var row in nodeView.Rows)
+            {
+                if (row.HasLeftPort && row.LeftPortKind.HasValue)
+                {
+                    Color color = GetPortColor(row.LeftPortKind.Value);
+                    graphNode.SetSlotColorLeft(row.SlotIndex, isSelected ? color.Lightened(0.22f) : color);
+                }
+
+                if (row.HasRightPort && row.RightPortKind.HasValue)
+                {
+                    Color color = GetPortColor(row.RightPortKind.Value);
+                    graphNode.SetSlotColorRight(row.SlotIndex, isSelected ? color.Lightened(0.22f) : color);
+                }
+            }
+        }
+    }
+
     private void ClearGraphNodes()
     {
         _graphEdit.ClearConnections();
         _classIdByNodeName.Clear();
+        _nodeNamesByClassId.Clear();
         _graphNodesByClassId.Clear();
 
         var toRemove = new List<GraphNode>();

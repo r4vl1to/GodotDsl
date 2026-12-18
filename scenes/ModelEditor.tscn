@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/editor/ModelEditor.cs" id="1_model_editor"]
 
 [node name="ModelEditor" type="Control"]
+clip_contents = true
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -21,56 +22,72 @@ grow_vertical = 2
 
 [node name="TopBarPanel" type="PanelContainer" parent="RootLayout"]
 layout_mode = 2
+size_flags_horizontal = 3
 
-[node name="TopBar" type="HBoxContainer" parent="RootLayout/TopBarPanel"]
+[node name="TopBarColumn" type="VBoxContainer" parent="RootLayout/TopBarPanel"]
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="TopBar" type="HBoxContainer" parent="RootLayout/TopBarPanel/TopBarColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="OpenButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="OpenButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 text = "Abrir modelo…"
 
-[node name="AddClassButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="AddClassButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 disabled = true
 text = "+ Nueva clase"
 
-[node name="SaveButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="SaveButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 disabled = true
 text = "Guardar"
 
-[node name="AutoLayoutButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="AutoLayoutButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 disabled = true
 text = "Reorganizar"
 
-[node name="PathLabel" type="Label" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="PathLabel" type="Label" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Ningún modelo abierto"
+clip_text = true
 text_overrun_behavior = 3
 
-[node name="LegendLabel" type="Label" parent="RootLayout/TopBarPanel/TopBar"]
+[node name="LegendBar" type="HFlowContainer" parent="RootLayout/TopBarPanel/TopBarColumn"]
 layout_mode = 2
-text = "Azul: Herencia  |  Verde: Referencia  |  Naranja: Contención  |  Gris: Derivada  |  Violeta: Marcadora"
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 2
 
 [node name="MainSplit" type="HSplitContainer" parent="RootLayout"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 
 [node name="GraphEdit" type="GraphEdit" parent="RootLayout/MainSplit"]
+custom_minimum_size = Vector2(200, 150)
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 size_flags_stretch_ratio = 3.0
 show_grid = true
 minimap_enabled = true
 connection_lines_thickness = 3.0
 
 [node name="InspectorPanel" type="PanelContainer" parent="RootLayout/MainSplit"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(280, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.0
 
 [node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/MainSplit/InspectorPanel"]
 layout_mode = 2
@@ -85,10 +102,15 @@ theme_override_constants/separation = 8
 
 [node name="StatusBarPanel" type="PanelContainer" parent="RootLayout"]
 layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="StatusLabel" type="Label" parent="RootLayout/StatusBarPanel"]
+custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Listo. Pulsa «Abrir modelo…» para abrir un archivo *.model.json."
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="OpenFileDialog" type="FileDialog" parent="."]
 title = "Abrir modelo (*.model.json)"

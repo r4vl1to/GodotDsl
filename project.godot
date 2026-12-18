@@ -21,8 +21,9 @@ EcsWorld="*uid://by7gibkfwtcbt"
 
 [display]
 
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/size/viewport_width=1360
+window/size/viewport_height=820
+window/stretch/mode="disabled"
 
 [dotnet]
 
