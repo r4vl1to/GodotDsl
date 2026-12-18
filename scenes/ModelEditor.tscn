@@ -80,11 +80,6 @@ text = "Ningún modelo abierto"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="FirstStepsToggleButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
-layout_mode = 2
-disabled = true
-text = "Primeros pasos"
-
 [node name="HelpButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 custom_minimum_size = Vector2(36, 0)
 layout_mode = 2
@@ -95,43 +90,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 2
-
-[node name="FirstStepsPanel" type="PanelContainer" parent="RootLayout"]
-visible = false
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="FirstStepsVBox" type="VBoxContainer" parent="RootLayout/FirstStepsPanel"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 4
-
-[node name="FirstStepsHeader" type="HBoxContainer" parent="RootLayout/FirstStepsPanel/FirstStepsVBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
-
-[node name="FirstStepsTitle" type="Label" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
-layout_mode = 2
-text = "Primeros pasos:"
-
-[node name="FirstStepsList" type="HFlowContainer" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 2
-
-[node name="HideFirstStepsButton" type="Button" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
-layout_mode = 2
-text = "Ocultar"
-
-[node name="FirstStepsHintLabel" type="Label" parent="RootLayout/FirstStepsPanel/FirstStepsVBox"]
-custom_minimum_size = Vector2(60, 0)
-layout_mode = 2
-size_flags_horizontal = 3
-text = ""
-clip_text = true
-text_overrun_behavior = 3
 
 [node name="WorkspaceStack" type="Control" parent="RootLayout"]
 layout_mode = 2

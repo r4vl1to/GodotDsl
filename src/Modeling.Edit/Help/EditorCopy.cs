@@ -43,9 +43,6 @@ public static class EditorCopy
     public const string TooltipDestination =
         "Muestra o cambia la carpeta donde se escribirá el código y el tipo de código a generar.";
 
-    public const string TooltipFirstStepsToggle =
-        "Muestra u oculta la guía de Primeros pasos en pantalla.";
-
     public const string TooltipOpenOutputFolder =
         "Abre en el explorador de archivos la carpeta donde se ha generado el código.";
 

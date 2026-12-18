@@ -13,8 +13,6 @@ public sealed class EditorPreferences
 
     public string? LastOpenedDirectory { get; set; }
 
-    public bool HideFirstStepsGuide { get; set; }
-
     public Dictionary<string, string>? LastGenModelByModelPath { get; set; }
 }
 

@@ -2,7 +2,6 @@ using Modeling.Core.Model;
 using Modeling.Core.Serialization;
 using Modeling.Core.Validation;
 using Modeling.Edit.Generation;
-using Modeling.Edit.Onboarding;
 using Modeling.Edit.Validation;
 using Modeling.Generation.Config;
 using Xunit;
@@ -13,57 +12,6 @@ public sealed class StageCValidationGenerationAndFirstStepsTests
 {
     private static string FrozenFixturePath =>
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "inventory-model-v0.json");
-
-    [Fact]
-    public void FirstStepsTracker_TracksAllFourStepsInOrder_FromNewModelToSaved()
-    {
-        string tempDir = CreateTempDir();
-        try
-        {
-            var service = new ModelEditingService();
-            service.CreateNew("JuegoNuevo");
-
-            // Step 1 active: create class
-            var s1 = FirstStepsTracker.Evaluate(service);
-            Assert.False(s1.AllCompleted);
-            Assert.True(s1.Steps[0].IsCurrent);
-            Assert.False(s1.Steps[0].IsCompleted);
-
-            // Add class -> Step 1 done, Step 2 active
-            var clsId = service.AddClass("Heroe").ElementId!;
-            var s2 = FirstStepsTracker.Evaluate(service);
-            Assert.True(s2.Steps[0].IsCompleted);
-            Assert.True(s2.Steps[1].IsCurrent);
-
-            // Add attribute -> Step 2 done, Step 3 active
-            service.AddAttribute(clsId, "Nombre", "dt_string");
-            var s3 = FirstStepsTracker.Evaluate(service);
-            Assert.True(s3.Steps[1].IsCompleted);
-            Assert.True(s3.Steps[2].IsCurrent);
-
-            // Add reference -> Step 3 done, Step 4 active (unsaved)
-            var itemId = service.AddClass("Objeto").ElementId!;
-            service.AddReference(clsId, "Arma", itemId);
-            var s4 = FirstStepsTracker.Evaluate(service);
-            Assert.True(s4.Steps[2].IsCompleted);
-            Assert.True(s4.Steps[3].IsCurrent);
-            Assert.False(s4.AllCompleted);
-
-            // Save -> all 4 steps done!
-            service.SaveAs(Path.Combine(tempDir, "juego.model.json"));
-            var sDone = FirstStepsTracker.Evaluate(service);
-            Assert.True(sDone.AllCompleted);
-            Assert.All(sDone.Steps, step =>
-            {
-                Assert.True(step.IsCompleted);
-                Assert.False(step.IsCurrent);
-            });
-        }
-        finally
-        {
-            CleanupTempDir(tempDir);
-        }
-    }
 
     [Fact]
     public void DiagnosticTargetResolver_ResolvesClassAttributeReferenceComponentGroupAndValueRelation()

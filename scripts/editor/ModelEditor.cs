@@ -9,7 +9,6 @@ using Modeling.Edit.Diagram;
 using Modeling.Edit.Generation;
 using Modeling.Edit.Help;
 using Modeling.Edit.Layout;
-using Modeling.Edit.Onboarding;
 using Modeling.Edit.Preferences;
 using Modeling.Edit.Validation;
 using Modeling.Generation.Config;
@@ -60,14 +59,8 @@ public partial class ModelEditor : Control
 	private Button _generateButton = null!;
 	private Button _destinationButton = null!;
 	private Label _pathLabel = null!;
-	private Button _firstStepsToggleButton = null!;
 	private Button _helpButton = null!;
 	private HFlowContainer _legendBar = null!;
-
-	private Control _firstStepsPanel = null!;
-	private HFlowContainer _firstStepsList = null!;
-	private Button _hideFirstStepsButton = null!;
-	private Label _firstStepsHintLabel = null!;
 
 	private Control _welcomeOverlay = null!;
 	private Label _welcomeTitle = null!;
@@ -133,14 +126,8 @@ public partial class ModelEditor : Control
 		_generateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/GenerateButton");
 		_destinationButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/DestinationButton");
 		_pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBarColumn/TopBar/PathLabel");
-		_firstStepsToggleButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/FirstStepsToggleButton");
 		_helpButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/HelpButton");
 		_legendBar = GetNode<HFlowContainer>("RootLayout/TopBarPanel/TopBarColumn/LegendBar");
-
-		_firstStepsPanel = GetNode<Control>("RootLayout/FirstStepsPanel");
-		_firstStepsList = GetNode<HFlowContainer>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader/FirstStepsList");
-		_hideFirstStepsButton = GetNode<Button>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader/HideFirstStepsButton");
-		_firstStepsHintLabel = GetNode<Label>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHintLabel");
 
 		_welcomeOverlay = GetNode<Control>("RootLayout/WorkspaceStack/WelcomeOverlay");
 		_welcomeTitle = GetNode<Label>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeTitle");
@@ -192,8 +179,6 @@ public partial class ModelEditor : Control
 			RequestDeleteConfirmation);
 
 		_generationPanel = new GenerationPanelView(
-			_firstStepsList,
-			_firstStepsHintLabel,
 			_validationSummaryLabel,
 			_outputFolderLabel,
 			_openOutputFolderButton,
@@ -214,8 +199,6 @@ public partial class ModelEditor : Control
 		_validateButton.Pressed += OnValidateButtonPressed;
 		_generateButton.Pressed += OnGenerateButtonPressed;
 		_destinationButton.Pressed += OnDestinationButtonPressed;
-		_firstStepsToggleButton.Pressed += OnToggleFirstStepsPressed;
-		_hideFirstStepsButton.Pressed += OnHideFirstStepsPressed;
 		_helpButton.Pressed += OnHelpButtonPressed;
 
 		_welcomeNewButton.Pressed += OnNewModelButtonPressed;
@@ -284,7 +267,6 @@ public partial class ModelEditor : Control
 		_validateButton.TooltipText = EditorCopy.TooltipValidate;
 		_generateButton.TooltipText = EditorCopy.TooltipGenerate;
 		_destinationButton.TooltipText = EditorCopy.TooltipDestination;
-		_firstStepsToggleButton.TooltipText = EditorCopy.TooltipFirstStepsToggle;
 		_helpButton.TooltipText = EditorCopy.TooltipHelp;
 
 		_welcomeTitle.Text = EditorCopy.WelcomeTitle;
@@ -443,7 +425,7 @@ public partial class ModelEditor : Control
 		_editingService.CreateNew("MiModelo");
 		_generationPanel.ResetPanel(null);
 		UpdateHeaderState();
-		SetStatus("Modelo nuevo creado. Sigue la guía de Primeros pasos o pulsa «+ Nueva clase» arriba.", isWarning: false);
+		SetStatus("Modelo nuevo creado. Pulsa «+ Nueva clase» arriba para empezar.", isWarning: false);
 	}
 
 	private void OnOpenButtonPressed()
@@ -923,21 +905,6 @@ public partial class ModelEditor : Control
 		}
 	}
 
-	private void OnToggleFirstStepsPressed()
-	{
-		_preferences.HideFirstStepsGuide = !_preferences.HideFirstStepsGuide;
-		SavePreferencesSafe();
-		UpdateWorkspaceVisibility();
-		RefreshFirstSteps();
-	}
-
-	private void OnHideFirstStepsPressed()
-	{
-		_preferences.HideFirstStepsGuide = true;
-		SavePreferencesSafe();
-		UpdateWorkspaceVisibility();
-	}
-
 	private void OnHelpButtonPressed()
 	{
 		_helpDialog.PopupCenteredClamped(new Vector2I(660, 520), 0.85f);
@@ -1011,25 +978,12 @@ public partial class ModelEditor : Control
 
 		RenderDiagram();
 		UpdateHeaderState();
-		RefreshFirstSteps();
 		_inspector.Render(_selectedClassId, _highlightedMemberId);
 	}
 
 	private void OnDirtyStateChanged()
 	{
 		UpdateHeaderState();
-		RefreshFirstSteps();
-	}
-
-	private void RefreshFirstSteps()
-	{
-		if (!_editingService.IsLoaded)
-		{
-			return;
-		}
-
-		var state = FirstStepsTracker.Evaluate(_editingService);
-		_generationPanel.RenderFirstSteps(state);
 	}
 
 	private void UpdateWorkspaceVisibility()
@@ -1037,7 +991,6 @@ public partial class ModelEditor : Control
 		bool loaded = _editingService.IsLoaded;
 		_welcomeOverlay.Visible = !loaded;
 		_workspaceSplit.Visible = loaded;
-		_firstStepsPanel.Visible = loaded && !_preferences.HideFirstStepsGuide;
 		_emptyCanvasHint.Visible = loaded && (_editingService.Document?.Package.Classes.Count ?? 0) == 0;
 	}
 
@@ -1050,7 +1003,6 @@ public partial class ModelEditor : Control
 		_validateButton.Disabled = !loaded;
 		_generateButton.Disabled = !loaded;
 		_destinationButton.Disabled = !loaded;
-		_firstStepsToggleButton.Disabled = !loaded;
 
 		string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
 		_saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";

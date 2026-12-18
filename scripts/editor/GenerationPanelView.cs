@@ -5,29 +5,21 @@ using Godot;
 using Modeling.Core.Validation;
 using Modeling.Edit.Generation;
 using Modeling.Edit.Help;
-using Modeling.Edit.Onboarding;
 using Modeling.Edit.Validation;
 
 namespace Game.Editor;
 
 /// <summary>
-/// Thin Godot UI helpers for the "Primeros pasos" progress strip and the Stage C
-/// bottom validation + generation results panel.
+/// Thin Godot UI helper for the Stage C bottom validation + generation results panel.
 /// </summary>
 public sealed class GenerationPanelView
 {
-    private static readonly Color StepDoneColor = new(0.45f, 0.86f, 0.56f);
-    private static readonly Color StepCurrentColor = new(1.00f, 0.84f, 0.36f);
-    private static readonly Color StepPendingColor = new(0.65f, 0.69f, 0.75f);
-
     private static readonly Color ErrorTextColor = new(1.00f, 0.52f, 0.52f);
     private static readonly Color WarningTextColor = new(1.00f, 0.82f, 0.38f);
     private static readonly Color SuccessTextColor = new(0.48f, 0.90f, 0.58f);
     private static readonly Color InfoTextColor = new(0.84f, 0.88f, 0.93f);
     private static readonly Color MutedTextColor = new(0.68f, 0.72f, 0.78f);
 
-    private readonly HFlowContainer _firstStepsList;
-    private readonly Label _firstStepsHintLabel;
     private readonly Label _validationSummaryLabel;
     private readonly Label _outputFolderLabel;
     private readonly Button _openFolderButton;
@@ -38,8 +30,6 @@ public sealed class GenerationPanelView
     private string? _lastOpenableFolder;
 
     public GenerationPanelView(
-        HFlowContainer firstStepsList,
-        Label firstStepsHintLabel,
         Label validationSummaryLabel,
         Label outputFolderLabel,
         Button openFolderButton,
@@ -47,8 +37,6 @@ public sealed class GenerationPanelView
         Action<DiagnosticNavigationTarget> onNavigateToTarget,
         Action<string> onOpenFolder)
     {
-        _firstStepsList = firstStepsList;
-        _firstStepsHintLabel = firstStepsHintLabel;
         _validationSummaryLabel = validationSummaryLabel;
         _outputFolderLabel = outputFolderLabel;
         _openFolderButton = openFolderButton;
@@ -64,34 +52,6 @@ public sealed class GenerationPanelView
                 _onOpenFolder(_lastOpenableFolder);
             }
         };
-    }
-
-    public void RenderFirstSteps(FirstStepsState state)
-    {
-        ClearChildren(_firstStepsList);
-
-        foreach (var step in state.Steps)
-        {
-            string prefix = step.IsCompleted ? "✓" : step.IsCurrent ? "▶" : "○";
-            var chip = new Label
-            {
-                Text = $"{prefix} {step.StepNumber}. {step.Title}",
-                TooltipText = step.Hint,
-                MouseFilter = Control.MouseFilterEnum.Stop
-            };
-
-            Color color = step.IsCompleted
-                ? StepDoneColor
-                : step.IsCurrent
-                    ? StepCurrentColor
-                    : StepPendingColor;
-            chip.AddThemeColorOverride("font_color", color);
-            _firstStepsList.AddChild(chip);
-        }
-
-        _firstStepsHintLabel.Text = state.SummaryText;
-        _firstStepsHintLabel.TooltipText = state.SummaryText;
-        _firstStepsHintLabel.AddThemeColorOverride("font_color", state.AllCompleted ? StepDoneColor : StepCurrentColor);
     }
 
     public void UpdateConfiguredDestination(GenerationConfigEntry? activeConfig)
@@ -189,7 +149,6 @@ public sealed class GenerationPanelView
         _outputFolderLabel.TooltipText = headerDest;
         _outputFolderLabel.AddThemeColorOverride("font_color", SuccessTextColor);
 
-        // Prominent result summary card with exact folder path, counts, and "Abrir carpeta" button
         var summaryCard = new PanelContainer();
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
@@ -210,17 +169,6 @@ public sealed class GenerationPanelView
         };
         detailLine.AddThemeColorOverride("font_color", InfoTextColor);
         vbox.AddChild(detailLine);
-
-        var actionsRow = new HBoxContainer();
-        var openBtn = new Button
-        {
-            Text = "Abrir carpeta",
-            TooltipText = EditorCopy.TooltipOpenOutputFolder
-        };
-        string folderToOpen = report.OutputDirectory;
-        openBtn.Pressed += () => _onOpenFolder(folderToOpen);
-        actionsRow.AddChild(openBtn);
-        vbox.AddChild(actionsRow);
 
         _diagnosticsList.AddChild(summaryCard);
 
