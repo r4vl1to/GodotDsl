@@ -24,11 +24,21 @@ layout_mode = 2
 
 [node name="TopBar" type="HBoxContainer" parent="RootLayout/TopBarPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="OpenButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
 layout_mode = 2
 text = "Abrir modelo…"
+
+[node name="AddClassButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+disabled = true
+text = "+ Nueva clase"
+
+[node name="SaveButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Guardar"
 
 [node name="AutoLayoutButton" type="Button" parent="RootLayout/TopBarPanel/TopBar"]
 layout_mode = 2
@@ -45,19 +55,40 @@ text_overrun_behavior = 3
 layout_mode = 2
 text = "Azul: Herencia  |  Verde: Referencia  |  Naranja: Contención  |  Gris: Derivada  |  Violeta: Marcadora"
 
-[node name="GraphEdit" type="GraphEdit" parent="RootLayout"]
+[node name="MainSplit" type="HSplitContainer" parent="RootLayout"]
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="GraphEdit" type="GraphEdit" parent="RootLayout/MainSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 3.0
 show_grid = true
 minimap_enabled = true
 connection_lines_thickness = 3.0
+
+[node name="InspectorPanel" type="PanelContainer" parent="RootLayout/MainSplit"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/MainSplit/InspectorPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InspectorContent" type="VBoxContainer" parent="RootLayout/MainSplit/InspectorPanel/InspectorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
 [node name="StatusBarPanel" type="PanelContainer" parent="RootLayout"]
 layout_mode = 2
 
 [node name="StatusLabel" type="Label" parent="RootLayout/StatusBarPanel"]
 layout_mode = 2
-text = "Listo. Pulsa «Abrir modelo…» para abrir un archivo *.model.json (solo lectura)."
+text = "Listo. Pulsa «Abrir modelo…» para abrir un archivo *.model.json."
 
 [node name="OpenFileDialog" type="FileDialog" parent="."]
 title = "Abrir modelo (*.model.json)"
@@ -66,3 +97,10 @@ size = Vector2i(760, 520)
 ok_button_text = "Abrir"
 file_mode = 0
 access = 2
+
+[node name="ConfirmDeleteDialog" type="ConfirmationDialog" parent="."]
+title = "Confirmar borrado"
+initial_position = 2
+size = Vector2i(460, 210)
+ok_button_text = "Borrar"
+cancel_button_text = "Cancelar"

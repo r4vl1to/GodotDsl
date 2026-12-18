@@ -17,6 +17,20 @@ public static class DiagramProjection
 
         var package = document.Package ?? new ModelPackage();
         var effectiveLayout = AutoLayoutCalculator.EnsurePositions(package, layout);
+        return BuildCore(package, effectiveLayout);
+    }
+
+    internal static DiagramSnapshot BuildWithoutLayoutRecalc(ModelDocument document, DiagramLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        var package = document.Package ?? new ModelPackage();
+        return BuildCore(package, layout);
+    }
+
+    private static DiagramSnapshot BuildCore(ModelPackage package, DiagramLayout effectiveLayout)
+    {
 
         var classesById = new Dictionary<string, ClassDefinition>(StringComparer.Ordinal);
         foreach (var cls in package.Classes)

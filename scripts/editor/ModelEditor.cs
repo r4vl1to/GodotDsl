@@ -1,15 +1,17 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
 using Godot;
 using Modeling.Edit;
 using Modeling.Edit.Diagram;
+using Modeling.Edit.Layout;
 
 namespace Game.Editor;
 
 /// <summary>
-/// Read-only visual viewer (Stage A) over ModelEditingService.
-/// Keeps all modeling/layout/projection logic in Modeling.Edit (pure C#, no Godot, no ECS).
+/// Visual model editor scene controller (Stages A + B) over ModelEditingService.
+/// Keeps all modeling/layout/projection/save logic in Modeling.Edit (pure C#, no Godot, no ECS).
 /// </summary>
 public partial class ModelEditor : Control
 {
@@ -27,53 +29,88 @@ public partial class ModelEditor : Control
     private static readonly Color ValueRelationTextColor = new(0.68f, 0.90f, 0.95f);
     private static readonly Color MutedTextColor = new(0.68f, 0.71f, 0.76f);
 
+    private static readonly Color StatusNormalColor = new(0.90f, 0.93f, 0.96f);
+    private static readonly Color StatusWarningColor = new(1.00f, 0.82f, 0.36f);
+
     private readonly ModelEditingService _editingService = new();
+    private readonly Dictionary<StringName, string> _classIdByNodeName = new();
+    private readonly Dictionary<string, GraphNode> _graphNodesByClassId = new(StringComparer.Ordinal);
 
     private Button _openButton = null!;
+    private Button _addClassButton = null!;
+    private Button _saveButton = null!;
     private Button _autoLayoutButton = null!;
     private Label _pathLabel = null!;
     private Label _statusLabel = null!;
     private GraphEdit _graphEdit = null!;
+    private VBoxContainer _inspectorContent = null!;
     private FileDialog _openFileDialog = null!;
+    private ConfirmationDialog _confirmDeleteDialog = null!;
+
+    private ClassInspectorView _inspector = null!;
+    private string? _selectedClassId;
+    private Action? _pendingDeleteAction;
+    private bool _isRendering;
 
     public override void _Ready()
     {
         _openButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/OpenButton");
+        _addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/AddClassButton");
+        _saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/SaveButton");
         _autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBar/AutoLayoutButton");
         _pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBar/PathLabel");
         _statusLabel = GetNode<Label>("RootLayout/StatusBarPanel/StatusLabel");
-        _graphEdit = GetNode<GraphEdit>("RootLayout/GraphEdit");
+        _graphEdit = GetNode<GraphEdit>("RootLayout/MainSplit/GraphEdit");
+        _inspectorContent = GetNode<VBoxContainer>("RootLayout/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
         _openFileDialog = GetNode<FileDialog>("OpenFileDialog");
+        _confirmDeleteDialog = GetNode<ConfirmationDialog>("ConfirmDeleteDialog");
+
+        _inspector = new ClassInspectorView(
+            _inspectorContent,
+            _editingService,
+            SetStatus,
+            RequestDeleteConfirmation);
 
         ConfigureGraphEdit();
-        ConfigureFileDialog();
+        ConfigureDialogs();
 
         _openButton.Pressed += OnOpenButtonPressed;
+        _addClassButton.Pressed += OnAddClassButtonPressed;
+        _saveButton.Pressed += OnSaveButtonPressed;
         _autoLayoutButton.Pressed += OnAutoLayoutButtonPressed;
         _openFileDialog.FileSelected += OnFileSelected;
-        _editingService.Changed += RenderDiagram;
+        _confirmDeleteDialog.Confirmed += OnDeleteConfirmed;
+        _graphEdit.NodeSelected += OnGraphNodeSelected;
+        _graphEdit.NodeDeselected += OnGraphNodeDeselected;
 
+        _editingService.Changed += OnModelChanged;
+        _editingService.DirtyStateChanged += UpdateHeaderState;
+
+        UpdateHeaderState();
+        _inspector.Render(null);
         TryLoadFromCommandLineArgs();
     }
 
     public override void _ExitTree()
     {
-        _editingService.Changed -= RenderDiagram;
+        _editingService.Changed -= OnModelChanged;
+        _editingService.DirtyStateChanged -= UpdateHeaderState;
     }
 
     public void OpenModelFile(string path)
     {
         try
         {
+            _selectedClassId = null;
             _editingService.LoadFromFile(path);
-            _autoLayoutButton.Disabled = false;
-            _pathLabel.Text = _editingService.ModelPath ?? path;
             var snapshot = _editingService.BuildDiagramProjection();
-            _statusLabel.Text = $"Modelo '{snapshot.PackageName}' cargado (solo lectura): {snapshot.Nodes.Count} clases, {snapshot.Edges.Count} conexiones.";
+            SetStatus(
+                $"Modelo '{snapshot.PackageName}' cargado: {snapshot.Nodes.Count} clases, {snapshot.Edges.Count} conexiones.",
+                isWarning: false);
         }
         catch (Exception ex)
         {
-            _statusLabel.Text = $"Error al abrir '{path}': {ex.Message}";
+            SetStatus($"Error al abrir '{path}': {ex.Message}", isWarning: true);
             GD.PushError($"[ModelEditor] Error loading model '{path}': {ex}");
         }
     }
@@ -88,21 +125,19 @@ public partial class ModelEditor : Control
         _graphEdit.ConnectionLinesThickness = 3.0f;
     }
 
-    private void ConfigureFileDialog()
+    private void ConfigureDialogs()
     {
         _openFileDialog.FileMode = FileDialog.FileModeEnum.OpenFile;
         _openFileDialog.Access = FileDialog.AccessEnum.Filesystem;
         _openFileDialog.Filters = ["*.model.json ; Modelos de dominio (*.model.json)"];
 
         string samplesDir = ProjectSettings.GlobalizePath("res://samples");
-        if (Directory.Exists(samplesDir))
-        {
-            _openFileDialog.CurrentDir = samplesDir;
-        }
-        else
-        {
-            _openFileDialog.CurrentDir = ProjectSettings.GlobalizePath("res://");
-        }
+        _openFileDialog.CurrentDir = Directory.Exists(samplesDir)
+            ? samplesDir
+            : ProjectSettings.GlobalizePath("res://");
+
+        _confirmDeleteDialog.OkButtonText = "Borrar";
+        _confirmDeleteDialog.CancelButtonText = "Cancelar";
     }
 
     private void TryLoadFromCommandLineArgs()
@@ -127,6 +162,49 @@ public partial class ModelEditor : Control
         _openFileDialog.PopupCentered();
     }
 
+    private void OnAddClassButtonPressed()
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = _editingService.AddClass();
+            SelectClass(result.ElementId);
+            SetStatus("Clase nueva añadida con ID y clave automáticos.", isWarning: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Error al añadir clase: {ex.Message}", isWarning: true);
+        }
+    }
+
+    private void OnSaveButtonPressed()
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            var saveResult = _editingService.Save();
+            string backupInfo = saveResult.ModelBackupPath is not null
+                ? " (copia .bak conservada)"
+                : string.Empty;
+            SetStatus(
+                $"Guardado: {Path.GetFileName(saveResult.ModelPath)} y {Path.GetFileName(saveResult.LayoutPath)}{backupInfo}.",
+                isWarning: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Error al guardar: {ex.Message}", isWarning: true);
+            GD.PushError($"[ModelEditor] Error saving model: {ex}");
+        }
+    }
+
     private void OnAutoLayoutButtonPressed()
     {
         if (!_editingService.IsLoaded)
@@ -134,8 +212,9 @@ public partial class ModelEditor : Control
             return;
         }
 
-        _editingService.RecomputeAutoLayout();
-        _statusLabel.Text = "Diseño reorganizado automáticamente (solo lectura).";
+        var measuredSizes = CollectMeasuredGraphNodeSizes();
+        _editingService.RecomputeAutoLayout(measuredSizes);
+        SetStatus("Diseño reorganizado por niveles de herencia sin solapamientos.", isWarning: false);
     }
 
     private void OnFileSelected(string path)
@@ -143,37 +222,166 @@ public partial class ModelEditor : Control
         OpenModelFile(path);
     }
 
-    private void RenderDiagram()
+    private void RequestDeleteConfirmation(string message, Action onConfirmed)
+    {
+        _pendingDeleteAction = onConfirmed;
+        _confirmDeleteDialog.DialogText = message;
+        _confirmDeleteDialog.PopupCentered();
+    }
+
+    private void OnDeleteConfirmed()
+    {
+        var action = _pendingDeleteAction;
+        _pendingDeleteAction = null;
+        action?.Invoke();
+    }
+
+    private void OnGraphNodeSelected(Node node)
+    {
+        if (_isRendering)
+        {
+            return;
+        }
+
+        if (_classIdByNodeName.TryGetValue(node.Name, out var classId))
+        {
+            _selectedClassId = classId;
+            _inspector.Render(_selectedClassId);
+        }
+    }
+
+    private void OnGraphNodeDeselected(Node node)
+    {
+        if (_isRendering)
+        {
+            return;
+        }
+
+        if (_classIdByNodeName.TryGetValue(node.Name, out var classId) &&
+            string.Equals(_selectedClassId, classId, StringComparison.Ordinal))
+        {
+            _selectedClassId = null;
+            _inspector.Render(null);
+        }
+    }
+
+    private void OnModelChanged()
     {
         if (!_editingService.IsLoaded)
         {
             return;
         }
 
-        var snapshot = _editingService.BuildDiagramProjection();
-        ClearGraphNodes();
-
-        var nodeNamesByClassId = new Dictionary<string, StringName>(StringComparer.Ordinal);
-        foreach (var nodeView in snapshot.Nodes)
+        if (_selectedClassId is not null && _editingService.GetClass(_selectedClassId) is null)
         {
-            var graphNode = BuildGraphNode(nodeView);
-            _graphEdit.AddChild(graphNode);
-            nodeNamesByClassId[nodeView.ClassId] = graphNode.Name;
+            _selectedClassId = null;
         }
 
-        foreach (var edge in snapshot.Edges)
+        RenderDiagram();
+        UpdateHeaderState();
+        _inspector.Render(_selectedClassId);
+    }
+
+    private void UpdateHeaderState()
+    {
+        bool loaded = _editingService.IsLoaded;
+        _addClassButton.Disabled = !loaded;
+        _saveButton.Disabled = !loaded;
+        _autoLayoutButton.Disabled = !loaded;
+
+        string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
+        _saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
+        _pathLabel.Text = loaded
+            ? $"{_editingService.ModelPath ?? "(sin archivo)"}{dirtySuffix}"
+            : "Ningún modelo abierto";
+    }
+
+    private void SetStatus(string message, bool isWarning)
+    {
+        _statusLabel.Text = message;
+        _statusLabel.AddThemeColorOverride("font_color", isWarning ? StatusWarningColor : StatusNormalColor);
+    }
+
+    private void SelectClass(string? classId)
+    {
+        _selectedClassId = classId;
+        _isRendering = true;
+        try
         {
-            if (nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
-                nodeNamesByClassId.TryGetValue(edge.ToClassId, out var toName))
+            foreach (var (id, graphNode) in _graphNodesByClassId)
             {
-                _graphEdit.ConnectNode(fromName, edge.FromPort, toName, edge.ToPort);
+                if (GodotObject.IsInstanceValid(graphNode))
+                {
+                    graphNode.Selected = string.Equals(id, _selectedClassId, StringComparison.Ordinal);
+                }
             }
+        }
+        finally
+        {
+            _isRendering = false;
+        }
+
+        _inspector.Render(_selectedClassId);
+    }
+
+    private Dictionary<string, NodeSize> CollectMeasuredGraphNodeSizes()
+    {
+        var sizes = new Dictionary<string, NodeSize>(StringComparer.Ordinal);
+        foreach (var (classId, graphNode) in _graphNodesByClassId)
+        {
+            if (GodotObject.IsInstanceValid(graphNode) && graphNode.Size.X > 1f && graphNode.Size.Y > 1f)
+            {
+                sizes[classId] = new NodeSize(graphNode.Size.X, graphNode.Size.Y);
+            }
+        }
+
+        return sizes;
+    }
+
+    private void RenderDiagram()
+    {
+        _isRendering = true;
+        try
+        {
+            var snapshot = _editingService.BuildDiagramProjection();
+            ClearGraphNodes();
+
+            var nodeNamesByClassId = new Dictionary<string, StringName>(StringComparer.Ordinal);
+            foreach (var nodeView in snapshot.Nodes)
+            {
+                var graphNode = BuildGraphNode(nodeView);
+                _graphEdit.AddChild(graphNode);
+
+                nodeNamesByClassId[nodeView.ClassId] = graphNode.Name;
+                _classIdByNodeName[graphNode.Name] = nodeView.ClassId;
+                _graphNodesByClassId[nodeView.ClassId] = graphNode;
+
+                if (string.Equals(nodeView.ClassId, _selectedClassId, StringComparison.Ordinal))
+                {
+                    graphNode.Selected = true;
+                }
+            }
+
+            foreach (var edge in snapshot.Edges)
+            {
+                if (nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
+                    nodeNamesByClassId.TryGetValue(edge.ToClassId, out var toName))
+                {
+                    _graphEdit.ConnectNode(fromName, edge.FromPort, toName, edge.ToPort);
+                }
+            }
+        }
+        finally
+        {
+            _isRendering = false;
         }
     }
 
     private void ClearGraphNodes()
     {
         _graphEdit.ClearConnections();
+        _classIdByNodeName.Clear();
+        _graphNodesByClassId.Clear();
 
         var toRemove = new List<GraphNode>();
         foreach (Node child in _graphEdit.GetChildren())
@@ -192,7 +400,7 @@ public partial class ModelEditor : Control
         }
     }
 
-    private static GraphNode BuildGraphNode(DiagramNodeView nodeView)
+    private GraphNode BuildGraphNode(DiagramNodeView nodeView)
     {
         var graphNode = new GraphNode
         {
@@ -205,6 +413,17 @@ public partial class ModelEditor : Control
         };
 
         ApplyTitlebarStyle(graphNode, nodeView);
+
+        string capturedClassId = nodeView.ClassId;
+        graphNode.PositionOffsetChanged += () =>
+        {
+            if (_isRendering || !_editingService.IsLoaded)
+            {
+                return;
+            }
+
+            _editingService.SetClassPosition(capturedClassId, graphNode.PositionOffset.X, graphNode.PositionOffset.Y);
+        };
 
         foreach (var row in nodeView.Rows)
         {
