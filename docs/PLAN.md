@@ -2,7 +2,7 @@
 
 > **Estado del proyecto:** Plantilla renombrada a `GodotDsl` (`GodotDsl.sln` / `GodotDsl.csproj` con exclusión de `src/**`, `samples/**`, `tests/**`).  
 > **Entorno base del repositorio:** Godot `4.8` (.NET / C#), `net11.0` (SDK `11.0.101`, runtime `11.0.1`), `Friflo.Engine.ECS` `3.6.0` (incluyendo `.Generators` y `.Boost`).  
-> **Estado actual:** **Fase 2 en curso — Pasos 1 a 5 cerrados** (`Runtime.Friflo` + `IInventoryDriver` + `Modeling.Generation` Friflo ECS/OOP + `Modeling.Cli` y perfil Friflo; 150 tests en verde). Siguiente paso: **Paso 6 (evaluación cualitativa del Gate con los 3 cambios)**.
+> **Estado actual:** **Fase 2 y Gate cerrados** (`docs/GATE.md`, 156 tests en verde en `main`). **Fase 3 en curso (versión mínima en `phase3/editor`)**: editor visual sencillo en Godot en 3 etapas (A: visor `GraphEdit`, B: edición básica con `ModelEditingService` + `*.layout.json`, C: validación navegable + generación en proceso).
 
 ---
 
@@ -52,7 +52,7 @@ GodotDsl.sln
 │  ├─ Modeling.Generation/  → Fase 2: Perfil (.genmodel), IR, generador C# puro (Friflo + OOP mínima) y manifiesto
 │  ├─ Modeling.Cli/         → Fase 2: Validación y generación headless sin Godot
 │  ├─ Runtime.Friflo/       → Utilidades para código ECS generado (CommandBuffer, opposite, cascada, serialización)
-│  └─ Modeling.Edit/        → Fase 3 (tras el Gate): Observer, ICommand, CompoundCommand, DiagramLayout, PropertyDescriptors
+│  └─ Modeling.Edit/        → Fase 3 (v1 mínima): ModelEditingService (punto único de edición, preparado para Undo/Redo futuro), DiagramLayout, DiagramProjection, validación/generación en proceso
 ├─ samples/
 │  └─ Pilot.Inventory/      → Piloto de Fase 0 en consola (.NET 11 puro + Friflo 3.6.0) + inventory.model.json
 └─ tests/                   → Suite funcional compartida (tests/Pilot.Inventory.Tests, 20 tests xUnit + Fixtures/pilot-save-v0.json; fachada agnóstica de Friflo en Fase 2), unitarios y BenchmarkDotNet
@@ -93,7 +93,7 @@ Generar **Friflo ECS** y una **variante OOP mínima** ya desde la **Fase 2** gar
   - **M1:** 1 archivo `*.model.json` + 1 archivo `*.layout.json` (con `schemaVersion` desde el día 1 y salida JSON determinista con finales de línea `LF` en cualquier plataforma).
   - **M0 (Friflo):** `struct : IComponent` y relaciones con **campos públicos** (no propiedades) para compatibilidad con `EntitySerializer`.
 - **Observer y Reflexión (Fase 3 y 4):**
-  - `Modeling.Edit` (Fase 3) aporta notificaciones Observer, `PropertyDescriptor` genéricos e `ICommand` / `CompoundCommand`.
+  - `Modeling.Edit` (Fase 3 v1 mínima) centraliza toda edición en una única clase de servicio (`ModelEditingService`) con notificación de cambios y `DiagramLayout`, sin pila Undo/Redo todavía pero diseñada para introducir `ICommand` / `CompoundCommand` después sin reescribir la UI.
   - En Fase 4, `EntityStore.GetEntitySchema()` + DTOs/metadatos inspeccionan instancias vivas.
 
 ---
@@ -148,7 +148,7 @@ Generar **Friflo ECS** y una **variante OOP mínima** ya desde la **Fase 2** gar
 ### Decisiones arquitectónicas clave
 1. **El editor no usa ECS internamente.**
 2. **Validar M2 con JSON a mano antes de programar `Core`:** antes de escribir `Modeling.Core`, redactar a mano `inventory.model.json` contra el metamodelo ampliado para comprobar que todo el piloto se expresa sin huecos.
-3. **`Modeling.Edit` entra en Fase 3 (tras el Gate):** coordina modelo M1 + `DiagramLayout` (`ElementId → (X, Y)`) con `CompoundCommand` atómico (al borrar una `Class` elimina sus `Reference`, la clase y su entrada de layout con snapshot de `(X, Y)` para que `Undo` restaure todo sin nodos huérfanos).
+3. **`Modeling.Edit` entra en Fase 3 (v1 mínima tras el Gate):** coordina modelo M1 + `DiagramLayout` (`ElementId → (X, Y)`, con `schemaVersion`) a través de una única clase de servicio (`ModelEditingService`), sin Undo/Redo todavía para acotar alcance, pero con todas las mutaciones centralizadas para poder añadir `ICommand`/`CompoundCommand` después sin reescribir la escena de Godot. Al borrar una `Class`, limpia herencia, referencias entrantes/opuestas y su entrada de layout sin dejar nodos huérfanos.
 4. **Generación determinista + manifiesto de limpieza** en C# puro.
 
 ---
@@ -182,11 +182,18 @@ Al finalizar la Fase 2 se aplican **tres cambios con el generador** y se realiza
 |---|---|---|---|---|
 | **0** | **Piloto** *(cerrada)* | Inventario a mano en Friflo + suite xUnit + Godot 4.8 + `.NET 11` + `inventory.model.json` + `pilot-save-v0.json` | `IRelation`, `Enum`, `[ComponentKey]`/`[TagName]`/`[Serialize]`, contención con tags, cascada, regla de equipamiento, unicidad de slot, `.NET 11`, 20 tests, Godot headless e `inventory.model.json` verificados | 1 sem |
 | **1** | **Núcleo mínimo** *(cerrada)* | `Modeling.Core` (M2 completo, carga/guardado de `inventory.model.json`, validación estricta) | Roundtrip JSON sin pérdida + rechazo de listas simples + todas las reglas de validación probadas en consola (55 tests) | 1–2 sem |
-| **2** | **Generador + CLI** | C# puro (`Modeling.Generation` + `Modeling.Cli` + `Runtime.Friflo`): Friflo ECS + OOP mínima + manifiesto estricto | **Gate:** `0` ediciones en `*.g.cs`, todos los tests (`IInventoryDriver` ECS y OOP + forward references) en verde, `pilot-save-v0.json` sigue cargando y aprobación cualitativa tras los 3 cambios | 2–3 sem |
-| **3** | **Edit + Editor** *(tras Gate)* | `Modeling.Edit` (`CompoundCommand`, layout sync, Observer) + `GodotDsl` (`GraphEdit`, inspector, errores) | Creas el piloto entero desde la UI y haces Undo/Redo de borrados en cascada sin nodos huérfanos | 6–10 sem |
+| **2** | **Generador + CLI** *(cerrada)* | C# puro (`Modeling.Generation` + `Modeling.Cli` + `Runtime.Friflo`): Friflo ECS + OOP mínima + manifiesto estricto | **Gate superado (`docs/GATE.md`):** `0` ediciones en `*.g.cs`, 156/156 tests en verde, `pilot-save-v0.json` carga íntegro tras los 4 cambios y aprobación cualitativa | 2–3 sem |
+| **3** | **Editor mínimo** *(en curso)* | `Modeling.Edit` (`ModelEditingService` único, sin Undo/Redo aún, `DiagramLayout` con `schemaVersion`, generación en proceso) + `GodotDsl` (`GraphEdit`, inspector básico, panel de errores) | **A:** abrir `*.model.json` en `GraphEdit` (clases, referencias, herencia). **B:** crear/renombrar/borrar clase, atributo y referencia con IDs/defaults automáticos, confirmación al borrar, aviso de `Manual/`, guardado con `.bak` y `*.layout.json` preservando elementos avanzados. **C:** errores clicables y botón `Generar` en proceso sin CLI | 1,5–2 semanas, optimista |
+| **3b** | **Edit avanzado** *(opcional)* | Undo/Redo (`ICommand` / `CompoundCommand`) sobre `ModelEditingService`, edición visual de `Enum`, `ValueRelation`, `LinkAttributes` y `Opposite` | Deshacer/rehacer borrados en cascada y creación completa de modelos avanzados desde la UI | 3–5 sem |
 | **4a** | **Puente Godot (lectura)** | **Proceso hijo aislado (IPC/JSON)** + inspector runtime **solo lectura** de M0 | Ves entidades, componentes, relaciones y tags vivos en ejecución sin tumbar el editor si el código generado falla | 2–3 sem |
 | **4b** | **Puente Godot (edición)** | Edición en vivo sobre el proceso hijo aislado (después de validar 4a) | Editas componentes en runtime con seguridad sobre el proceso hijo aislado | 1–2 sem |
 | **5** | **Comparación** | Reglas de arquitectura (ciclos, acoplamiento), BenchmarkDotNet y coste de cambio | Comparas Friflo ECS vs OOP sobre el mismo diseño con métricas reproducibles | 3–4 sem |
+
+### Alcance reducido de Fase 3 (v1 mínima — `1,5–2 semanas, optimista`)
+- **Etapa A (Solo lectura):** abrir `*.model.json` y dibujarlo en `GraphEdit` (clase = nodo, referencia = conexión, herencia distinguible, marcadoras conectadas a sus clases aplicables) con auto-layout inicial y soporte de `*.layout.json` (`schemaVersion: 1`).
+- **Etapa B (Edición básica):** añadir, renombrar y borrar clases, atributos y referencias pasando siempre por `ModelEditingService` (sin Undo/Redo aún), con IDs y defaults razonables (`isUnique`, `isOrdered`, `deletePolicy`, `reassignPolicy`, `ComponentGroup` por defecto), confirmación antes de borrar, aviso de que `Manual/` puede quedar desfasado al renombrar o borrar, guardado de `*.model.json` y `*.layout.json` conservando copia `.bak` del archivo anterior, y preservando intactos `Enum`, `ValueRelations`, `LinkAttributes`, `UniqueBy` y `Opposite`.
+- **Etapa C (Validación y generación en proceso):** panel de errores de validación clicables (navegando al elemento en el grafo e inspector) y botón `Generar` ejecutando validación y generador directamente en proceso (`Modeling.Generation`, sin la CLI).
+- **Verificación por etapas:** los tests nuevos (`Modeling.Edit.Tests`) usan el fixture congelado (`inventory-model-v0.json`), nunca el modelo vivo; al cierre de cada etapa se detiene el trabajo hasta verificación manual en Godot 4.8.
 
 ---
 
