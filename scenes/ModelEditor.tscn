@@ -57,10 +57,20 @@ layout_mode = 2
 disabled = true
 text = "Reorganizar"
 
+[node name="ValidateButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Validar"
+
 [node name="GenerateButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 disabled = true
 text = "Generar"
+
+[node name="DestinationButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Destino…"
 
 [node name="PathLabel" type="Label" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 custom_minimum_size = Vector2(60, 0)
@@ -69,6 +79,11 @@ size_flags_horizontal = 3
 text = "Ningún modelo abierto"
 clip_text = true
 text_overrun_behavior = 3
+
+[node name="FirstStepsToggleButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Primeros pasos"
 
 [node name="HelpButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 custom_minimum_size = Vector2(36, 0)
@@ -80,6 +95,43 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 2
+
+[node name="FirstStepsPanel" type="PanelContainer" parent="RootLayout"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FirstStepsVBox" type="VBoxContainer" parent="RootLayout/FirstStepsPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="FirstStepsHeader" type="HBoxContainer" parent="RootLayout/FirstStepsPanel/FirstStepsVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="FirstStepsTitle" type="Label" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
+layout_mode = 2
+text = "Primeros pasos:"
+
+[node name="FirstStepsList" type="HFlowContainer" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 2
+
+[node name="HideFirstStepsButton" type="Button" parent="RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader"]
+layout_mode = 2
+text = "Ocultar"
+
+[node name="FirstStepsHintLabel" type="Label" parent="RootLayout/FirstStepsPanel/FirstStepsVBox"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="WorkspaceStack" type="Control" parent="RootLayout"]
 layout_mode = 2
@@ -147,7 +199,7 @@ text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="MainSplit" type="HSplitContainer" parent="RootLayout/WorkspaceStack"]
+[node name="WorkspaceSplit" type="VSplitContainer" parent="RootLayout/WorkspaceStack"]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -156,14 +208,20 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="GraphContainer" type="Control" parent="RootLayout/WorkspaceStack/MainSplit"]
+[node name="MainSplit" type="HSplitContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 3.2
+
+[node name="GraphContainer" type="Control" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit"]
 custom_minimum_size = Vector2(200, 150)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 size_flags_stretch_ratio = 3.0
 
-[node name="GraphEdit" type="GraphEdit" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer"]
+[node name="GraphEdit" type="GraphEdit" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -174,7 +232,7 @@ show_grid = true
 minimap_enabled = true
 connection_lines_thickness = 3.0
 
-[node name="EmptyCanvasHint" type="CenterContainer" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer"]
+[node name="EmptyCanvasHint" type="CenterContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer"]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -184,30 +242,76 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="EmptyCanvasLabel" type="Label" parent="RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint"]
+[node name="EmptyCanvasLabel" type="Label" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer/EmptyCanvasHint"]
 custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="InspectorPanel" type="PanelContainer" parent="RootLayout/WorkspaceStack/MainSplit"]
+[node name="InspectorPanel" type="PanelContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit"]
 custom_minimum_size = Vector2(290, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 size_flags_stretch_ratio = 1.0
 
-[node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/WorkspaceStack/MainSplit/InspectorPanel"]
+[node name="InspectorScroll" type="ScrollContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/InspectorPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="InspectorContent" type="VBoxContainer" parent="RootLayout/WorkspaceStack/MainSplit/InspectorPanel/InspectorScroll"]
+[node name="InspectorContent" type="VBoxContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/InspectorPanel/InspectorScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="BottomPanel" type="PanelContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.0
+
+[node name="BottomVBox" type="VBoxContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="BottomHeader" type="HBoxContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="ValidationSummaryLabel" type="Label" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader"]
+layout_mode = 2
+text = "Validación: pulsa «Validar» o «Generar»."
+
+[node name="OutputFolderLabel" type="Label" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="OpenOutputFolderButton" type="Button" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader"]
+layout_mode = 2
+disabled = true
+text = "Abrir carpeta"
+
+[node name="DiagnosticsScroll" type="ScrollContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="DiagnosticsList" type="VBoxContainer" parent="RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/DiagnosticsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
 [node name="StatusBarPanel" type="PanelContainer" parent="RootLayout"]
 layout_mode = 2
@@ -235,6 +339,14 @@ initial_position = 2
 size = Vector2i(760, 520)
 ok_button_text = "Guardar"
 file_mode = 4
+access = 2
+
+[node name="OutputDirDialog" type="FileDialog" parent="."]
+title = "Elegir carpeta para el código generado"
+initial_position = 2
+size = Vector2i(760, 520)
+ok_button_text = "Elegir esta carpeta"
+file_mode = 2
 access = 2
 
 [node name="ConfirmDeleteDialog" type="ConfirmationDialog" parent="."]
@@ -265,8 +377,69 @@ size_flags_horizontal = 3
 text = ""
 autowrap_mode = 3
 
-[node name="GeneratePreviewDialog" type="AcceptDialog" parent="."]
-title = "Generar código desde el diagrama"
+[node name="GenerateConfigDialog" type="ConfirmationDialog" parent="."]
+title = "Dónde y qué código generar"
 initial_position = 2
-size = Vector2i(520, 260)
-ok_button_text = "Entendido"
+size = Vector2i(620, 360)
+ok_button_text = "Guardar destino"
+cancel_button_text = "Cancelar"
+
+[node name="ConfigVBox" type="VBoxContainer" parent="GenerateConfigDialog"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 612.0
+offset_bottom = 311.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="ExistingRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ExistingLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox/ExistingRow"]
+layout_mode = 2
+text = "Configuración:"
+
+[node name="ExistingProfileOption" type="OptionButton" parent="GenerateConfigDialog/ConfigVBox/ExistingRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CustomSection" type="VBoxContainer" parent="GenerateConfigDialog/ConfigVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FolderTitle" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+layout_mode = 2
+text = "¿En qué carpeta quieres escribir el código generado?"
+
+[node name="FolderRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FolderLineEdit" type="LineEdit" parent="GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Ruta de la carpeta de salida"
+
+[node name="BrowseFolderButton" type="Button" parent="GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow"]
+layout_mode = 2
+text = "Elegir carpeta…"
+
+[node name="TargetTitle" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+layout_mode = 2
+text = "¿Qué tipo de código quieres generar?"
+
+[node name="TargetOption" type="OptionButton" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+layout_mode = 2
+
+[node name="TargetDescLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+
+[node name="PreviewOutputLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox"]
+layout_mode = 2
+text = ""
+autowrap_mode = 3

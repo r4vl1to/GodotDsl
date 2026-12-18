@@ -12,6 +12,10 @@ public sealed class EditorPreferences
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     public string? LastOpenedDirectory { get; set; }
+
+    public bool HideFirstStepsGuide { get; set; }
+
+    public Dictionary<string, string>? LastGenModelByModelPath { get; set; }
 }
 
 public static class EditorPreferencesStore

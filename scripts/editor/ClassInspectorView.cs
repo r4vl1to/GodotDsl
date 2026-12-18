@@ -19,12 +19,15 @@ public sealed class ClassInspectorView
     private static readonly Color SectionTitleColor = new(0.75f, 0.87f, 1.00f);
     private static readonly Color MutedInfoColor = new(0.70f, 0.74f, 0.80f);
     private static readonly Color DangerButtonColor = new(0.86f, 0.36f, 0.36f);
+    private static readonly Color HighlightBorderColor = new(1.00f, 0.62f, 0.28f);
+    private static readonly Color HighlightBgColor = new(0.26f, 0.20f, 0.14f);
 
     private readonly VBoxContainer _container;
     private readonly ModelEditingService _service;
     private readonly Action<string, bool> _reportStatus;
     private readonly Action<string, Action> _requestDeleteConfirmation;
     private string? _currentClassId;
+    private string? _highlightedMemberId;
 
     public ClassInspectorView(
         VBoxContainer container,
@@ -38,9 +41,10 @@ public sealed class ClassInspectorView
         _requestDeleteConfirmation = requestDeleteConfirmation;
     }
 
-    public void Render(string? selectedClassId)
+    public void Render(string? selectedClassId, string? highlightedMemberId = null)
     {
         _currentClassId = selectedClassId;
+        _highlightedMemberId = highlightedMemberId;
         ClearContainer();
 
         if (!_service.IsLoaded)
@@ -248,6 +252,11 @@ public sealed class ClassInspectorView
         IReadOnlyList<TypeOption> availableTypes)
     {
         var card = new PanelContainer();
+        if (string.Equals(attr.Id, _highlightedMemberId, StringComparison.Ordinal))
+        {
+            ApplyHighlightCardStyle(card);
+        }
+
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
         card.AddChild(vbox);
@@ -490,6 +499,11 @@ public sealed class ClassInspectorView
         IReadOnlyList<ClassOption> targetClasses)
     {
         var card = new PanelContainer();
+        if (string.Equals(reference.Id, _highlightedMemberId, StringComparison.Ordinal))
+        {
+            ApplyHighlightCardStyle(card);
+        }
+
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
         card.AddChild(vbox);
@@ -726,8 +740,30 @@ public sealed class ClassInspectorView
         catch (Exception ex)
         {
             _reportStatus($"No se pudo aplicar el cambio: {ex.Message}", true);
-            Render(_currentClassId);
+            Render(_currentClassId, _highlightedMemberId);
         }
+    }
+
+    private static void ApplyHighlightCardStyle(PanelContainer card)
+    {
+        var style = new StyleBoxFlat
+        {
+            BgColor = HighlightBgColor,
+            BorderColor = HighlightBorderColor,
+            BorderWidthLeft = 2,
+            BorderWidthTop = 2,
+            BorderWidthRight = 2,
+            BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 4,
+            CornerRadiusTopRight = 4,
+            CornerRadiusBottomLeft = 4,
+            CornerRadiusBottomRight = 4,
+            ContentMarginLeft = 6f,
+            ContentMarginRight = 6f,
+            ContentMarginTop = 6f,
+            ContentMarginBottom = 6f
+        };
+        card.AddThemeStyleboxOverride("panel", style);
     }
 
     private void AddSectionHeader(string text)

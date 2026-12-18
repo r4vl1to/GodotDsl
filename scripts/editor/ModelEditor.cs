@@ -2,18 +2,24 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using Modeling.Edit;
 using Modeling.Edit.Diagram;
+using Modeling.Edit.Generation;
 using Modeling.Edit.Help;
 using Modeling.Edit.Layout;
+using Modeling.Edit.Onboarding;
 using Modeling.Edit.Preferences;
+using Modeling.Edit.Validation;
+using Modeling.Generation.Config;
 
 namespace Game.Editor;
 
 /// <summary>
-/// Self-explanatory visual model editor scene controller (Stages A + B) over ModelEditingService.
-/// Keeps all modeling/layout/projection/save/copy logic in Modeling.Edit (pure C#, no Godot, no ECS).
+/// Self-explanatory visual model editor scene controller (Stages A + B + C) over ModelEditingService
+/// and EditorGenerationService. All modeling, layout, validation, and in-process generation logic
+/// stays in pure C# libraries without Godot or ECS.
 /// </summary>
 public partial class ModelEditor : Control
 {
@@ -39,6 +45,7 @@ public partial class ModelEditor : Control
     private static readonly Color StatusWarningColor = new(1.00f, 0.82f, 0.36f);
 
     private readonly ModelEditingService _editingService = new();
+    private readonly EditorGenerationService _generationService = new();
     private readonly Dictionary<StringName, string> _classIdByNodeName = new();
     private readonly Dictionary<string, StringName> _nodeNamesByClassId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GraphNode> _graphNodesByClassId = new(StringComparer.Ordinal);
@@ -49,10 +56,18 @@ public partial class ModelEditor : Control
     private Button _addClassButton = null!;
     private Button _saveButton = null!;
     private Button _autoLayoutButton = null!;
+    private Button _validateButton = null!;
     private Button _generateButton = null!;
+    private Button _destinationButton = null!;
     private Label _pathLabel = null!;
+    private Button _firstStepsToggleButton = null!;
     private Button _helpButton = null!;
     private HFlowContainer _legendBar = null!;
+
+    private Control _firstStepsPanel = null!;
+    private HFlowContainer _firstStepsList = null!;
+    private Button _hideFirstStepsButton = null!;
+    private Label _firstStepsHintLabel = null!;
 
     private Control _welcomeOverlay = null!;
     private Label _welcomeTitle = null!;
@@ -62,27 +77,49 @@ public partial class ModelEditor : Control
     private Button _welcomeOpenButton = null!;
     private Button _welcomeSampleButton = null!;
 
-    private HSplitContainer _mainSplit = null!;
+    private VSplitContainer _workspaceSplit = null!;
     private GraphEdit _graphEdit = null!;
     private Control _emptyCanvasHint = null!;
     private Label _emptyCanvasLabel = null!;
     private VBoxContainer _inspectorContent = null!;
+    private Label _validationSummaryLabel = null!;
+    private Label _outputFolderLabel = null!;
+    private Button _openOutputFolderButton = null!;
+    private VBoxContainer _diagnosticsList = null!;
     private Label _statusLabel = null!;
 
     private FileDialog _openFileDialog = null!;
     private FileDialog _saveFileDialog = null!;
+    private FileDialog _outputDirDialog = null!;
     private ConfirmationDialog _confirmDeleteDialog = null!;
     private AcceptDialog _helpDialog = null!;
     private Label _helpLabel = null!;
-    private AcceptDialog _generatePreviewDialog = null!;
+
+    private ConfirmationDialog _generateConfigDialog = null!;
+    private Control _existingConfigRow = null!;
+    private OptionButton _existingProfileOption = null!;
+    private Control _customConfigSection = null!;
+    private LineEdit _folderLineEdit = null!;
+    private Button _browseFolderButton = null!;
+    private OptionButton _targetOption = null!;
+    private Label _targetDescLabel = null!;
+    private Label _previewOutputLabel = null!;
 
     private ClassInspectorView _inspector = null!;
+    private GenerationPanelView _generationPanel = null!;
     private EditorPreferences _preferences = new();
     private string _preferencesPath = string.Empty;
+
     private DiagramSnapshot? _lastSnapshot;
     private string? _selectedClassId;
+    private string? _highlightedMemberId;
     private Action? _pendingDeleteAction;
     private bool _isRendering;
+
+    private List<GenerationConfigEntry> _discoveredConfigs = [];
+    private GenerationConfigEntry? _activeGenConfig;
+    private bool _generateAfterSave;
+    private bool _generateAfterConfig;
 
     public override void _Ready()
     {
@@ -92,10 +129,18 @@ public partial class ModelEditor : Control
         _addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AddClassButton");
         _saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/SaveButton");
         _autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AutoLayoutButton");
+        _validateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/ValidateButton");
         _generateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/GenerateButton");
+        _destinationButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/DestinationButton");
         _pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBarColumn/TopBar/PathLabel");
+        _firstStepsToggleButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/FirstStepsToggleButton");
         _helpButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/HelpButton");
         _legendBar = GetNode<HFlowContainer>("RootLayout/TopBarPanel/TopBarColumn/LegendBar");
+
+        _firstStepsPanel = GetNode<Control>("RootLayout/FirstStepsPanel");
+        _firstStepsList = GetNode<HFlowContainer>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader/FirstStepsList");
+        _hideFirstStepsButton = GetNode<Button>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHeader/HideFirstStepsButton");
+        _firstStepsHintLabel = GetNode<Label>("RootLayout/FirstStepsPanel/FirstStepsVBox/FirstStepsHintLabel");
 
         _welcomeOverlay = GetNode<Control>("RootLayout/WorkspaceStack/WelcomeOverlay");
         _welcomeTitle = GetNode<Label>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeTitle");
@@ -105,19 +150,33 @@ public partial class ModelEditor : Control
         _welcomeOpenButton = GetNode<Button>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons/WelcomeOpenButton");
         _welcomeSampleButton = GetNode<Button>("RootLayout/WorkspaceStack/WelcomeOverlay/WelcomeCard/WelcomeMargin/WelcomeVBox/WelcomeButtons/WelcomeSampleButton");
 
-        _mainSplit = GetNode<HSplitContainer>("RootLayout/WorkspaceStack/MainSplit");
-        _graphEdit = GetNode<GraphEdit>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/GraphEdit");
-        _emptyCanvasHint = GetNode<Control>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint");
-        _emptyCanvasLabel = GetNode<Label>("RootLayout/WorkspaceStack/MainSplit/GraphContainer/EmptyCanvasHint/EmptyCanvasLabel");
-        _inspectorContent = GetNode<VBoxContainer>("RootLayout/WorkspaceStack/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
+        _workspaceSplit = GetNode<VSplitContainer>("RootLayout/WorkspaceStack/WorkspaceSplit");
+        _graphEdit = GetNode<GraphEdit>("RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer/GraphEdit");
+        _emptyCanvasHint = GetNode<Control>("RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer/EmptyCanvasHint");
+        _emptyCanvasLabel = GetNode<Label>("RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/GraphContainer/EmptyCanvasHint/EmptyCanvasLabel");
+        _inspectorContent = GetNode<VBoxContainer>("RootLayout/WorkspaceStack/WorkspaceSplit/MainSplit/InspectorPanel/InspectorScroll/InspectorContent");
+        _validationSummaryLabel = GetNode<Label>("RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader/ValidationSummaryLabel");
+        _outputFolderLabel = GetNode<Label>("RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader/OutputFolderLabel");
+        _openOutputFolderButton = GetNode<Button>("RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/BottomHeader/OpenOutputFolderButton");
+        _diagnosticsList = GetNode<VBoxContainer>("RootLayout/WorkspaceStack/WorkspaceSplit/BottomPanel/BottomVBox/DiagnosticsScroll/DiagnosticsList");
         _statusLabel = GetNode<Label>("RootLayout/StatusBarPanel/StatusLabel");
 
         _openFileDialog = GetNode<FileDialog>("OpenFileDialog");
         _saveFileDialog = GetNode<FileDialog>("SaveFileDialog");
+        _outputDirDialog = GetNode<FileDialog>("OutputDirDialog");
         _confirmDeleteDialog = GetNode<ConfirmationDialog>("ConfirmDeleteDialog");
         _helpDialog = GetNode<AcceptDialog>("HelpDialog");
         _helpLabel = GetNode<Label>("HelpDialog/HelpScroll/HelpLabel");
-        _generatePreviewDialog = GetNode<AcceptDialog>("GeneratePreviewDialog");
+
+        _generateConfigDialog = GetNode<ConfirmationDialog>("GenerateConfigDialog");
+        _existingConfigRow = GetNode<Control>("GenerateConfigDialog/ConfigVBox/ExistingRow");
+        _existingProfileOption = GetNode<OptionButton>("GenerateConfigDialog/ConfigVBox/ExistingRow/ExistingProfileOption");
+        _customConfigSection = GetNode<Control>("GenerateConfigDialog/ConfigVBox/CustomSection");
+        _folderLineEdit = GetNode<LineEdit>("GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow/FolderLineEdit");
+        _browseFolderButton = GetNode<Button>("GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow/BrowseFolderButton");
+        _targetOption = GetNode<OptionButton>("GenerateConfigDialog/ConfigVBox/CustomSection/TargetOption");
+        _targetDescLabel = GetNode<Label>("GenerateConfigDialog/ConfigVBox/CustomSection/TargetDescLabel");
+        _previewOutputLabel = GetNode<Label>("GenerateConfigDialog/ConfigVBox/PreviewOutputLabel");
 
         // Guarantee full-window responsive layout regardless of initial viewport size.
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -132,6 +191,16 @@ public partial class ModelEditor : Control
             SetStatus,
             RequestDeleteConfirmation);
 
+        _generationPanel = new GenerationPanelView(
+            _firstStepsList,
+            _firstStepsHintLabel,
+            _validationSummaryLabel,
+            _outputFolderLabel,
+            _openOutputFolderButton,
+            _diagnosticsList,
+            NavigateToDiagnostic,
+            OpenFolderInFileManager);
+
         ConfigureCopyAndTooltips();
         PopulateLegend();
         ConfigureGraphEdit();
@@ -142,7 +211,11 @@ public partial class ModelEditor : Control
         _addClassButton.Pressed += OnAddClassButtonPressed;
         _saveButton.Pressed += OnSaveButtonPressed;
         _autoLayoutButton.Pressed += OnAutoLayoutButtonPressed;
+        _validateButton.Pressed += OnValidateButtonPressed;
         _generateButton.Pressed += OnGenerateButtonPressed;
+        _destinationButton.Pressed += OnDestinationButtonPressed;
+        _firstStepsToggleButton.Pressed += OnToggleFirstStepsPressed;
+        _hideFirstStepsButton.Pressed += OnHideFirstStepsPressed;
         _helpButton.Pressed += OnHelpButtonPressed;
 
         _welcomeNewButton.Pressed += OnNewModelButtonPressed;
@@ -151,12 +224,20 @@ public partial class ModelEditor : Control
 
         _openFileDialog.FileSelected += OnOpenFileSelected;
         _saveFileDialog.FileSelected += OnSaveFileSelected;
+        _outputDirDialog.DirSelected += OnOutputDirSelected;
         _confirmDeleteDialog.Confirmed += OnDeleteConfirmed;
+
+        _existingProfileOption.ItemSelected += _ => UpdateGenerateConfigDialogState();
+        _targetOption.ItemSelected += _ => UpdateGenerateConfigDialogState();
+        _folderLineEdit.TextChanged += _ => UpdateGenerateConfigDialogState();
+        _browseFolderButton.Pressed += OnBrowseOutputFolderPressed;
+        _generateConfigDialog.Confirmed += OnGenerateConfigConfirmed;
+
         _graphEdit.NodeSelected += OnGraphNodeSelected;
         _graphEdit.NodeDeselected += OnGraphNodeDeselected;
 
         _editingService.Changed += OnModelChanged;
-        _editingService.DirtyStateChanged += UpdateHeaderState;
+        _editingService.DirtyStateChanged += OnDirtyStateChanged;
 
         UpdateWorkspaceVisibility();
         UpdateHeaderState();
@@ -167,7 +248,7 @@ public partial class ModelEditor : Control
     public override void _ExitTree()
     {
         _editingService.Changed -= OnModelChanged;
-        _editingService.DirtyStateChanged -= UpdateHeaderState;
+        _editingService.DirtyStateChanged -= OnDirtyStateChanged;
     }
 
     public void OpenModelFile(string path)
@@ -175,8 +256,11 @@ public partial class ModelEditor : Control
         try
         {
             _selectedClassId = null;
+            _highlightedMemberId = null;
             _editingService.LoadFromFile(path);
             RememberOpenedDirectory(_editingService.ModelPath ?? path);
+            RefreshGenerationConfigsForCurrentModel();
+            _generationPanel.ResetPanel(_activeGenConfig);
 
             var snapshot = _editingService.BuildDiagramProjection();
             SetStatus(
@@ -192,16 +276,17 @@ public partial class ModelEditor : Control
 
     private void ConfigureCopyAndTooltips()
     {
-        // Toolbar tooltips
         _newModelButton.TooltipText = EditorCopy.TooltipNewModel;
         _openButton.TooltipText = EditorCopy.TooltipOpenModel;
         _addClassButton.TooltipText = EditorCopy.TooltipAddClass;
         _saveButton.TooltipText = EditorCopy.TooltipSave;
         _autoLayoutButton.TooltipText = EditorCopy.TooltipAutoLayout;
+        _validateButton.TooltipText = EditorCopy.TooltipValidate;
         _generateButton.TooltipText = EditorCopy.TooltipGenerate;
+        _destinationButton.TooltipText = EditorCopy.TooltipDestination;
+        _firstStepsToggleButton.TooltipText = EditorCopy.TooltipFirstStepsToggle;
         _helpButton.TooltipText = EditorCopy.TooltipHelp;
 
-        // Welcome screen
         _welcomeTitle.Text = EditorCopy.WelcomeTitle;
         _welcomeSubtitle.Text = EditorCopy.WelcomeSubtitle;
         _welcomeSubtitle.AddThemeColorOverride("font_color", AttributeTextColor);
@@ -216,15 +301,16 @@ public partial class ModelEditor : Control
         string samplePath = ResolveInventorySamplePath();
         _welcomeSampleButton.Disabled = !File.Exists(samplePath);
 
-        // Empty canvas hint
         _emptyCanvasLabel.Text = EditorCopy.EmptyModelCanvasHint;
         _emptyCanvasLabel.AddThemeColorOverride("font_color", MutedTextColor);
 
-        // Integrated help guide and Generate preview dialog
         _helpDialog.Title = EditorCopy.HelpDialogTitle;
         _helpLabel.Text = EditorCopy.HelpGuideText;
-        _generatePreviewDialog.Title = EditorCopy.GeneratePreviewTitle;
-        _generatePreviewDialog.DialogText = EditorCopy.GeneratePreviewBody;
+
+        _targetOption.Clear();
+        _targetOption.AddItem(EditorGenerationService.FormatTargetFriendlyName(GenerationTarget.MinimalOop));
+        _targetOption.AddItem(EditorGenerationService.FormatTargetFriendlyName(GenerationTarget.FrifloEcs));
+        _targetDescLabel.AddThemeColorOverride("font_color", MutedTextColor);
     }
 
     private void PopulateLegend()
@@ -246,7 +332,6 @@ public partial class ModelEditor : Control
         {
             Text = text,
             TooltipText = tooltip,
-            // Stop mouse filter is required on Label so hover tooltips appear in Godot.
             MouseFilter = MouseFilterEnum.Stop,
             MouseDefaultCursorShape = CursorShape.Help
         };
@@ -262,8 +347,6 @@ public partial class ModelEditor : Control
         _graphEdit.ShowGrid = true;
         _graphEdit.MinimapEnabled = true;
         _graphEdit.ConnectionLinesThickness = 3.0f;
-
-        // Use GraphEdit's per-connection activity interpolation to dim non-selected edges cleanly.
         _graphEdit.AddThemeColorOverride("activity", DimmedConnectionTargetColor);
     }
 
@@ -276,6 +359,9 @@ public partial class ModelEditor : Control
         _saveFileDialog.FileMode = FileDialog.FileModeEnum.SaveFile;
         _saveFileDialog.Access = FileDialog.AccessEnum.Filesystem;
         _saveFileDialog.Filters = ["*.model.json ; Modelos (*.model.json)"];
+
+        _outputDirDialog.FileMode = FileDialog.FileModeEnum.OpenDir;
+        _outputDirDialog.Access = FileDialog.AccessEnum.Filesystem;
 
         ApplyInitialDialogDirectory(_openFileDialog);
         ApplyInitialDialogDirectory(_saveFileDialog);
@@ -305,6 +391,11 @@ public partial class ModelEditor : Control
         _preferences.LastOpenedDirectory = directory;
         _openFileDialog.CurrentDir = directory;
         _saveFileDialog.CurrentDir = directory;
+        SavePreferencesSafe();
+    }
+
+    private void SavePreferencesSafe()
+    {
         try
         {
             EditorPreferencesStore.Save(_preferencesPath, _preferences);
@@ -338,8 +429,13 @@ public partial class ModelEditor : Control
     private void OnNewModelButtonPressed()
     {
         _selectedClassId = null;
+        _highlightedMemberId = null;
+        _discoveredConfigs = [];
+        _activeGenConfig = null;
         _editingService.CreateNew("MiModelo");
-        SetStatus("Modelo nuevo creado. Pulsa «+ Nueva clase» arriba para añadir tu primera clase.", isWarning: false);
+        _generationPanel.ResetPanel(null);
+        UpdateHeaderState();
+        SetStatus("Modelo nuevo creado. Sigue la guía de Primeros pasos o pulsa «+ Nueva clase» arriba.", isWarning: false);
     }
 
     private void OnOpenButtonPressed()
@@ -386,15 +482,21 @@ public partial class ModelEditor : Control
             return;
         }
 
+        _generateAfterSave = false;
         if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
         {
-            ApplyInitialDialogDirectory(_saveFileDialog);
-            _saveFileDialog.CurrentFile = "mi_modelo.model.json";
-            _saveFileDialog.PopupCentered();
+            OpenSaveAsDialog();
             return;
         }
 
         SaveToCurrentPath();
+    }
+
+    private void OpenSaveAsDialog()
+    {
+        ApplyInitialDialogDirectory(_saveFileDialog);
+        _saveFileDialog.CurrentFile = "mi_modelo.model.json";
+        _saveFileDialog.PopupCentered();
     }
 
     private void SaveToCurrentPath()
@@ -426,13 +528,23 @@ public partial class ModelEditor : Control
         {
             var saveResult = _editingService.SaveAs(path);
             RememberOpenedDirectory(saveResult.ModelPath);
+            RefreshGenerationConfigsForCurrentModel();
+            UpdateHeaderState();
+
             string backupInfo = saveResult.ModelBackupPath is not null
                 ? " Se ha conservado una copia de seguridad de la versión anterior."
                 : string.Empty;
             SetStatus($"Modelo guardado en '{Path.GetFileName(saveResult.ModelPath)}'.{backupInfo}", isWarning: false);
+
+            if (_generateAfterSave)
+            {
+                _generateAfterSave = false;
+                ProceedWithGeneration();
+            }
         }
         catch (Exception ex)
         {
+            _generateAfterSave = false;
             SetStatus($"No se pudo guardar: {ex.Message}", isWarning: true);
             GD.PushError($"[ModelEditor] Error saving model as '{path}': {ex}");
         }
@@ -450,9 +562,372 @@ public partial class ModelEditor : Control
         SetStatus("Cajas reorganizadas automáticamente sin solapamientos.", isWarning: false);
     }
 
+    private void OnValidateButtonPressed()
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        var report = _generationService.Validate(_editingService.Document!, _activeGenConfig?.GenModel);
+        _generationPanel.RenderValidationReport(report, _activeGenConfig);
+
+        if (report.HasErrors)
+        {
+            SetStatus($"Validación: {report.ErrorCount} error(es). Haz clic en un error abajo para ir al elemento.", isWarning: true);
+        }
+        else if (report.WarningCount > 0)
+        {
+            SetStatus($"Validación correcta con {report.WarningCount} aviso(s).", isWarning: false);
+        }
+        else
+        {
+            SetStatus("Validación correcta: 0 errores y 0 avisos.", isWarning: false);
+        }
+    }
+
     private void OnGenerateButtonPressed()
     {
-        _generatePreviewDialog.PopupCentered();
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        // For an unsaved new model, ask where to save the model first, then ask once where to generate.
+        if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            _generateAfterSave = true;
+            SetStatus("Guarda primero el modelo para poder elegir la carpeta donde generar el código.", isWarning: true);
+            OpenSaveAsDialog();
+            return;
+        }
+
+        ProceedWithGeneration();
+    }
+
+    private void ProceedWithGeneration()
+    {
+        if (_activeGenConfig is null)
+        {
+            OpenGenerateConfigDialog(runGenerationOnConfirm: true);
+            return;
+        }
+
+        RunInProcessGeneration(_activeGenConfig);
+    }
+
+    private void OnDestinationButtonPressed()
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            _generateAfterSave = false;
+            SetStatus("Guarda primero el modelo antes de configurar la carpeta de generación.", isWarning: true);
+            OpenSaveAsDialog();
+            return;
+        }
+
+        OpenGenerateConfigDialog(runGenerationOnConfirm: false);
+    }
+
+    private void OpenGenerateConfigDialog(bool runGenerationOnConfirm)
+    {
+        _generateAfterConfig = runGenerationOnConfirm;
+        _generateConfigDialog.OkButtonText = runGenerationOnConfirm ? "Generar en esta carpeta" : "Guardar destino";
+
+        RefreshGenerationConfigsForCurrentModel();
+
+        _existingProfileOption.Clear();
+        bool hasExisting = _discoveredConfigs.Count > 0;
+        _existingConfigRow.Visible = hasExisting;
+
+        if (hasExisting)
+        {
+            int selectedIdx = 0;
+            for (int i = 0; i < _discoveredConfigs.Count; i++)
+            {
+                _existingProfileOption.AddItem(_discoveredConfigs[i].DisplayLabel);
+                if (_activeGenConfig is not null &&
+                    string.Equals(_discoveredConfigs[i].GenModelPath, _activeGenConfig.GenModelPath, StringComparison.Ordinal))
+                {
+                    selectedIdx = i;
+                }
+            }
+
+            _existingProfileOption.AddItem("Crear o cambiar carpeta y tipo…");
+            _existingProfileOption.Selected = selectedIdx;
+        }
+
+        string defaultFolder = _activeGenConfig?.ResolvedOutputDirectory
+            ?? EditorGenerationService.GetDefaultOutputDirectory(_editingService.ModelPath!);
+        _folderLineEdit.Text = defaultFolder;
+
+        var defaultTarget = _activeGenConfig?.GenModel.Target ?? GenerationTarget.MinimalOop;
+        _targetOption.Selected = defaultTarget == GenerationTarget.FrifloEcs ? 1 : 0;
+
+        UpdateGenerateConfigDialogState();
+        _generateConfigDialog.PopupCentered();
+    }
+
+    private void UpdateGenerateConfigDialogState()
+    {
+        bool useExisting = _existingConfigRow.Visible &&
+            _existingProfileOption.Selected >= 0 &&
+            _existingProfileOption.Selected < _discoveredConfigs.Count;
+
+        _customConfigSection.Visible = !useExisting;
+
+        if (useExisting)
+        {
+            var entry = _discoveredConfigs[_existingProfileOption.Selected];
+            string targetName = EditorGenerationService.FormatTargetFriendlyName(entry.GenModel.Target);
+            _previewOutputLabel.Text =
+                $"El código ({targetName}) se escribirá en:\n{entry.ResolvedOutputDirectory}";
+        }
+        else
+        {
+            var target = _targetOption.Selected == 1 ? GenerationTarget.FrifloEcs : GenerationTarget.MinimalOop;
+            _targetDescLabel.Text = EditorGenerationService.FormatTargetDescription(target);
+
+            string folder = string.IsNullOrWhiteSpace(_folderLineEdit.Text)
+                ? "(elige una carpeta)"
+                : Path.GetFullPath(_folderLineEdit.Text.Trim());
+            _previewOutputLabel.Text =
+                $"Se guardará esta preferencia una sola vez y el código se escribirá en:\n{folder}";
+        }
+    }
+
+    private void OnBrowseOutputFolderPressed()
+    {
+        string current = _folderLineEdit.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+        {
+            _outputDirDialog.CurrentDir = current;
+        }
+        else if (!string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            _outputDirDialog.CurrentDir = Path.GetDirectoryName(_editingService.ModelPath) ?? ProjectSettings.GlobalizePath("res://");
+        }
+
+        _outputDirDialog.PopupCentered();
+    }
+
+    private void OnOutputDirSelected(string dir)
+    {
+        _folderLineEdit.Text = Path.GetFullPath(dir);
+        UpdateGenerateConfigDialogState();
+    }
+
+    private void OnGenerateConfigConfirmed()
+    {
+        if (!_editingService.IsLoaded || string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            return;
+        }
+
+        try
+        {
+            bool useExisting = _existingConfigRow.Visible &&
+                _existingProfileOption.Selected >= 0 &&
+                _existingProfileOption.Selected < _discoveredConfigs.Count;
+
+            if (useExisting)
+            {
+                _activeGenConfig = _discoveredConfigs[_existingProfileOption.Selected];
+            }
+            else
+            {
+                string chosenFolder = _folderLineEdit.Text.Trim();
+                if (string.IsNullOrWhiteSpace(chosenFolder))
+                {
+                    SetStatus("Debes elegir una carpeta de salida para generar el código.", isWarning: true);
+                    return;
+                }
+
+                var chosenTarget = _targetOption.Selected == 1
+                    ? GenerationTarget.FrifloEcs
+                    : GenerationTarget.MinimalOop;
+
+                _activeGenConfig = _generationService.CreateAndSaveGenModel(
+                    _editingService.ModelPath,
+                    chosenFolder,
+                    chosenTarget,
+                    _editingService.Document?.Package.Name);
+
+                RefreshGenerationConfigsForCurrentModel(preferPath: _activeGenConfig.GenModelPath);
+            }
+
+            RememberGenModelForCurrentModel(_activeGenConfig);
+            UpdateHeaderState();
+            _generationPanel.UpdateConfiguredDestination(_activeGenConfig);
+
+            if (_generateAfterConfig)
+            {
+                _generateAfterConfig = false;
+                RunInProcessGeneration(_activeGenConfig);
+            }
+            else
+            {
+                SetStatus($"Destino guardado: {_activeGenConfig.ResolvedOutputDirectory}", isWarning: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"No se pudo guardar la configuración de generación: {ex.Message}", isWarning: true);
+            GD.PushError($"[ModelEditor] Error configuring generation: {ex}");
+        }
+    }
+
+    private void RunInProcessGeneration(GenerationConfigEntry config)
+    {
+        try
+        {
+            var report = _generationService.GenerateInProcess(
+                _editingService.Document!,
+                config.GenModel,
+                config.GenModelPath);
+
+            _generationPanel.RenderGenerationReport(report);
+
+            if (!report.Succeeded)
+            {
+                SetStatus(
+                    $"No se generó código: hay {report.Validation.ErrorCount} error(es). Haz clic en cada error abajo para ir al elemento.",
+                    isWarning: true);
+                return;
+            }
+
+            SetStatus(
+                $"Código generado en {report.OutputDirectory} (creados: {report.CreatedCount}, cambiados: {report.ModifiedCount}, borrados: {report.DeletedCount}).",
+                isWarning: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Error al generar código: {ex.Message}", isWarning: true);
+            GD.PushError($"[ModelEditor] Error during in-process generation: {ex}");
+        }
+    }
+
+    private void RefreshGenerationConfigsForCurrentModel(string? preferPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            _discoveredConfigs = [];
+            _activeGenConfig = null;
+            return;
+        }
+
+        string fullModelPath = Path.GetFullPath(_editingService.ModelPath);
+        _discoveredConfigs = _generationService.DiscoverGenModelsForModel(fullModelPath).ToList();
+
+        string? preferredGenModelPath = preferPath;
+        if (string.IsNullOrWhiteSpace(preferredGenModelPath) &&
+            _preferences.LastGenModelByModelPath is not null &&
+            _preferences.LastGenModelByModelPath.TryGetValue(fullModelPath, out var savedGenPath) &&
+            File.Exists(savedGenPath))
+        {
+            preferredGenModelPath = Path.GetFullPath(savedGenPath);
+        }
+
+        if (!string.IsNullOrWhiteSpace(preferredGenModelPath))
+        {
+            var match = _discoveredConfigs.FirstOrDefault(c =>
+                string.Equals(c.GenModelPath, preferredGenModelPath, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                _activeGenConfig = match;
+                return;
+            }
+
+            if (File.Exists(preferredGenModelPath))
+            {
+                try
+                {
+                    var loaded = _generationService.LoadGenModelEntry(preferredGenModelPath);
+                    _discoveredConfigs.Insert(0, loaded);
+                    _activeGenConfig = loaded;
+                    return;
+                }
+                catch
+                {
+                    // Fall back to discovered configs.
+                }
+            }
+        }
+
+        _activeGenConfig = _discoveredConfigs.FirstOrDefault();
+    }
+
+    private void RememberGenModelForCurrentModel(GenerationConfigEntry config)
+    {
+        if (string.IsNullOrWhiteSpace(_editingService.ModelPath))
+        {
+            return;
+        }
+
+        _preferences.LastGenModelByModelPath ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        _preferences.LastGenModelByModelPath[Path.GetFullPath(_editingService.ModelPath)] = config.GenModelPath;
+        SavePreferencesSafe();
+    }
+
+    private void NavigateToDiagnostic(DiagnosticNavigationTarget target)
+    {
+        if (string.IsNullOrWhiteSpace(target.ClassId))
+        {
+            SetStatus($"{target.DisplayLocation}: {target.Diagnostic.Message}", isWarning: true);
+            return;
+        }
+
+        _highlightedMemberId = target.MemberId;
+        SelectClass(target.ClassId, target.MemberId);
+        CenterGraphOnClass(target.ClassId);
+        SetStatus($"Mostrando {target.DisplayLocation}: {target.Diagnostic.Message}", isWarning: false);
+    }
+
+    private void CenterGraphOnClass(string classId)
+    {
+        if (!_graphNodesByClassId.TryGetValue(classId, out var graphNode) ||
+            !GodotObject.IsInstanceValid(graphNode))
+        {
+            return;
+        }
+
+        Vector2 nodeCenter = graphNode.PositionOffset + (graphNode.Size * 0.5f);
+        _graphEdit.ScrollOffset = (nodeCenter * _graphEdit.Zoom) - (_graphEdit.Size * 0.5f);
+    }
+
+    private void OpenFolderInFileManager(string folderPath)
+    {
+        if (!Directory.Exists(folderPath))
+        {
+            SetStatus($"La carpeta aún no existe: {folderPath}", isWarning: true);
+            return;
+        }
+
+        var err = OS.ShellOpen(folderPath);
+        if (err != Error.Ok)
+        {
+            SetStatus($"No se pudo abrir el explorador de archivos ({err}). Ruta: {folderPath}", isWarning: true);
+        }
+    }
+
+    private void OnToggleFirstStepsPressed()
+    {
+        _preferences.HideFirstStepsGuide = !_preferences.HideFirstStepsGuide;
+        SavePreferencesSafe();
+        UpdateWorkspaceVisibility();
+        RefreshFirstSteps();
+    }
+
+    private void OnHideFirstStepsPressed()
+    {
+        _preferences.HideFirstStepsGuide = true;
+        SavePreferencesSafe();
+        UpdateWorkspaceVisibility();
     }
 
     private void OnHelpButtonPressed()
@@ -489,6 +964,7 @@ public partial class ModelEditor : Control
         if (_classIdByNodeName.TryGetValue(node.Name, out var classId))
         {
             _selectedClassId = classId;
+            _highlightedMemberId = null;
             ApplySelectionHighlight();
             _inspector.Render(_selectedClassId);
         }
@@ -505,6 +981,7 @@ public partial class ModelEditor : Control
             string.Equals(_selectedClassId, classId, StringComparison.Ordinal))
         {
             _selectedClassId = null;
+            _highlightedMemberId = null;
             ApplySelectionHighlight();
             _inspector.Render(null);
         }
@@ -521,18 +998,38 @@ public partial class ModelEditor : Control
         if (_selectedClassId is not null && _editingService.GetClass(_selectedClassId) is null)
         {
             _selectedClassId = null;
+            _highlightedMemberId = null;
         }
 
         RenderDiagram();
         UpdateHeaderState();
-        _inspector.Render(_selectedClassId);
+        RefreshFirstSteps();
+        _inspector.Render(_selectedClassId, _highlightedMemberId);
+    }
+
+    private void OnDirtyStateChanged()
+    {
+        UpdateHeaderState();
+        RefreshFirstSteps();
+    }
+
+    private void RefreshFirstSteps()
+    {
+        if (!_editingService.IsLoaded)
+        {
+            return;
+        }
+
+        var state = FirstStepsTracker.Evaluate(_editingService);
+        _generationPanel.RenderFirstSteps(state);
     }
 
     private void UpdateWorkspaceVisibility()
     {
         bool loaded = _editingService.IsLoaded;
         _welcomeOverlay.Visible = !loaded;
-        _mainSplit.Visible = loaded;
+        _workspaceSplit.Visible = loaded;
+        _firstStepsPanel.Visible = loaded && !_preferences.HideFirstStepsGuide;
         _emptyCanvasHint.Visible = loaded && (_editingService.Document?.Package.Classes.Count ?? 0) == 0;
     }
 
@@ -542,10 +1039,37 @@ public partial class ModelEditor : Control
         _addClassButton.Disabled = !loaded;
         _saveButton.Disabled = !loaded;
         _autoLayoutButton.Disabled = !loaded;
+        _validateButton.Disabled = !loaded;
         _generateButton.Disabled = !loaded;
+        _destinationButton.Disabled = !loaded;
+        _firstStepsToggleButton.Disabled = !loaded;
 
         string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
         _saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
+
+        if (!loaded)
+        {
+            _destinationButton.Text = "Destino…";
+            _generateButton.TooltipText = EditorCopy.TooltipGenerate;
+            _destinationButton.TooltipText = EditorCopy.TooltipDestination;
+        }
+        else if (_activeGenConfig is not null)
+        {
+            string folderName = Path.GetFileName(
+                _activeGenConfig.ResolvedOutputDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            _destinationButton.Text = $"Destino: {(string.IsNullOrWhiteSpace(folderName) ? "carpeta" : folderName)}";
+            string targetName = EditorGenerationService.FormatTargetFriendlyName(_activeGenConfig.GenModel.Target);
+            string fullInfo = $"Validará el modelo y escribirá código ({targetName}) en:\n{_activeGenConfig.ResolvedOutputDirectory}";
+            _generateButton.TooltipText = fullInfo;
+            _destinationButton.TooltipText = $"Cambiar carpeta o tipo de código.\nDestino actual ({targetName}):\n{_activeGenConfig.ResolvedOutputDirectory}";
+        }
+        else
+        {
+            _destinationButton.Text = "Elegir destino…";
+            _generateButton.TooltipText =
+                "Aún no has elegido carpeta de salida. Al pulsar Generar, te preguntará una sola vez en qué carpeta escribir el código y qué tipo prefieres.";
+            _destinationButton.TooltipText = EditorCopy.TooltipDestination;
+        }
 
         string pathText = !loaded
             ? "Ningún modelo abierto"
@@ -564,9 +1088,10 @@ public partial class ModelEditor : Control
         _statusLabel.AddThemeColorOverride("font_color", isWarning ? StatusWarningColor : StatusNormalColor);
     }
 
-    private void SelectClass(string? classId)
+    private void SelectClass(string? classId, string? highlightedMemberId = null)
     {
         _selectedClassId = classId;
+        _highlightedMemberId = highlightedMemberId;
         _isRendering = true;
         try
         {
@@ -584,7 +1109,7 @@ public partial class ModelEditor : Control
         }
 
         ApplySelectionHighlight();
-        _inspector.Render(_selectedClassId);
+        _inspector.Render(_selectedClassId, _highlightedMemberId);
     }
 
     private Dictionary<string, NodeSize> CollectMeasuredGraphNodeSizes()
@@ -652,7 +1177,6 @@ public partial class ModelEditor : Control
 
         var highlight = DiagramHighlighter.Compute(_lastSnapshot, _selectedClassId);
 
-        // Highlight incident connections (activity = 0 -> full vivid color) and dim all others (activity = 0.88).
         foreach (var edge in _lastSnapshot.Edges)
         {
             if (_nodeNamesByClassId.TryGetValue(edge.FromClassId, out var fromName) &&
@@ -663,7 +1187,6 @@ public partial class ModelEditor : Control
             }
         }
 
-        // Brighten ports on the selected class so incident wires pop even more while keeping their semantic colors.
         foreach (var nodeView in _lastSnapshot.Nodes)
         {
             if (!_graphNodesByClassId.TryGetValue(nodeView.ClassId, out var graphNode) ||
@@ -710,7 +1233,6 @@ public partial class ModelEditor : Control
 
         foreach (var graphNode in toRemove)
         {
-            // Remove synchronously before QueueFree so reused node names do not collide in the same frame.
             _graphEdit.RemoveChild(graphNode);
             graphNode.QueueFree();
         }

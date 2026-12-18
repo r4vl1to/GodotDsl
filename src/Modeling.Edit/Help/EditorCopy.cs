@@ -35,7 +35,19 @@ public static class EditorCopy
         "Coloca automáticamente todas las cajas ordenadas por niveles para que no se tapen entre sí.";
 
     public const string TooltipGenerate =
-        "Comprueba que el modelo no tenga errores y genera automáticamente el código a partir del diagrama (sin tocar tus reglas escritas a mano).";
+        "Comprueba que el modelo no tenga errores y genera el código directamente aquí. Pasa el ratón o pulsa «Destino…» para ver o cambiar la carpeta de salida.";
+
+    public const string TooltipValidate =
+        "Revisa si tu modelo tiene errores o avisos y los lista abajo. Haz clic en cualquiera para ir directamente al elemento.";
+
+    public const string TooltipDestination =
+        "Muestra o cambia la carpeta donde se escribirá el código y el tipo de código a generar.";
+
+    public const string TooltipFirstStepsToggle =
+        "Muestra u oculta la guía de Primeros pasos en pantalla.";
+
+    public const string TooltipOpenOutputFolder =
+        "Abre en el explorador de archivos la carpeta donde se ha generado el código.";
 
     public const string TooltipHelp =
         "Abre la guía rápida con ejemplos sencillos de qué significa cada elemento del editor.";
