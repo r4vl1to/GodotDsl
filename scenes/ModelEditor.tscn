@@ -352,21 +352,26 @@ access = 2
 [node name="ConfirmDeleteDialog" type="ConfirmationDialog" parent="."]
 title = "Confirmar borrado"
 initial_position = 2
-size = Vector2i(480, 220)
+size = Vector2i(500, 240)
+unresizable = false
+min_size = Vector2i(400, 180)
 ok_button_text = "Borrar"
+dialog_autowrap = true
 cancel_button_text = "Cancelar"
 
 [node name="HelpDialog" type="AcceptDialog" parent="."]
 title = "Guía rápida del editor"
 initial_position = 2
-size = Vector2i(680, 560)
+size = Vector2i(660, 520)
+unresizable = false
+min_size = Vector2i(460, 300)
 ok_button_text = "Entendido"
 
 [node name="HelpScroll" type="ScrollContainer" parent="HelpDialog"]
 offset_left = 8.0
 offset_top = 8.0
-offset_right = 672.0
-offset_bottom = 511.0
+offset_right = 652.0
+offset_bottom = 471.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -381,65 +386,73 @@ autowrap_mode = 3
 title = "Dónde y qué código generar"
 initial_position = 2
 size = Vector2i(620, 360)
+unresizable = false
+min_size = Vector2i(460, 280)
 ok_button_text = "Guardar destino"
 cancel_button_text = "Cancelar"
 
-[node name="ConfigVBox" type="VBoxContainer" parent="GenerateConfigDialog"]
+[node name="ConfigScroll" type="ScrollContainer" parent="GenerateConfigDialog"]
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 612.0
 offset_bottom = 311.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ConfigVBox" type="VBoxContainer" parent="GenerateConfigDialog/ConfigScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="ExistingRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigVBox"]
+[node name="ExistingRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ExistingLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox/ExistingRow"]
+[node name="ExistingLabel" type="Label" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/ExistingRow"]
 layout_mode = 2
 text = "Configuración:"
 
-[node name="ExistingProfileOption" type="OptionButton" parent="GenerateConfigDialog/ConfigVBox/ExistingRow"]
+[node name="ExistingProfileOption" type="OptionButton" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/ExistingRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="CustomSection" type="VBoxContainer" parent="GenerateConfigDialog/ConfigVBox"]
+[node name="CustomSection" type="VBoxContainer" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="FolderTitle" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+[node name="FolderTitle" type="Label" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection"]
 layout_mode = 2
 text = "¿En qué carpeta quieres escribir el código generado?"
 
-[node name="FolderRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+[node name="FolderRow" type="HBoxContainer" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="FolderLineEdit" type="LineEdit" parent="GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow"]
+[node name="FolderLineEdit" type="LineEdit" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection/FolderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Ruta de la carpeta de salida"
 
-[node name="BrowseFolderButton" type="Button" parent="GenerateConfigDialog/ConfigVBox/CustomSection/FolderRow"]
+[node name="BrowseFolderButton" type="Button" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection/FolderRow"]
 layout_mode = 2
 text = "Elegir carpeta…"
 
-[node name="TargetTitle" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+[node name="TargetTitle" type="Label" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection"]
 layout_mode = 2
 text = "¿Qué tipo de código quieres generar?"
 
-[node name="TargetOption" type="OptionButton" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+[node name="TargetOption" type="OptionButton" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection"]
 layout_mode = 2
 
-[node name="TargetDescLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox/CustomSection"]
+[node name="TargetDescLabel" type="Label" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox/CustomSection"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
 
-[node name="PreviewOutputLabel" type="Label" parent="GenerateConfigDialog/ConfigVBox"]
+[node name="PreviewOutputLabel" type="Label" parent="GenerateConfigDialog/ConfigScroll/ConfigVBox"]
 layout_mode = 2
 text = ""
 autowrap_mode = 3
