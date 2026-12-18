@@ -14,5 +14,5 @@ public partial struct CharacterStats : global::Friflo.Engine.ECS.IComponent
     [global::Friflo.Json.Fliox.Serialize("max_weight")]
     public int MaxWeight;
     [global::Friflo.Json.Fliox.Serialize("gold")]
-    public int Gold;
+    public int Coins;
 }

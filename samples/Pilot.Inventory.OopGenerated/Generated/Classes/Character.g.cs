@@ -8,17 +8,17 @@ namespace Pilot.Inventory.OopGenerated.Generated;
 
 public partial class Character : global::Pilot.Inventory.OopGenerated.Generated.NamedEntity
 {
-    internal Character(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int level, int maxWeight, int gold)
+    internal Character(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int level, int maxWeight, int coins)
         : base(context, id, code, displayName)
     {
         Level = level;
         MaxWeight = maxWeight;
-        Gold = gold;
+        Coins = coins;
     }
 
     public int Level { get; set; }
     public int MaxWeight { get; set; }
-    public int Gold { get; set; }
+    public int Coins { get; set; }
 
     public bool IsQuestBound { get; internal set; }
 
@@ -33,8 +33,15 @@ public partial class Character : global::Pilot.Inventory.OopGenerated.Generated.
     internal readonly global::System.Collections.Generic.Dictionary<global::Pilot.Inventory.OopGenerated.Generated.Equipment, global::Pilot.Inventory.OopGenerated.Generated.CharacterEquippedItemsLink> _equippedItems = new();
     public global::System.Collections.Generic.IReadOnlyCollection<global::Pilot.Inventory.OopGenerated.Generated.CharacterEquippedItemsLink> EquippedItems => _equippedItems.Values;
 
+    internal readonly global::System.Collections.Generic.Dictionary<global::Pilot.Inventory.OopGenerated.Generated.Item, global::Pilot.Inventory.OopGenerated.Generated.CharacterQuickSlotsLink> _quickSlots = new();
+    public global::System.Collections.Generic.IReadOnlyCollection<global::Pilot.Inventory.OopGenerated.Generated.CharacterQuickSlotsLink> QuickSlots => _quickSlots.Values;
+
     internal readonly global::System.Collections.Generic.Dictionary<string, global::Pilot.Inventory.OopGenerated.Generated.CharacterInventoryStacksEntry> _inventoryStacks = new();
     public global::System.Collections.Generic.IReadOnlyDictionary<string, global::Pilot.Inventory.OopGenerated.Generated.CharacterInventoryStacksEntry> InventoryStacks => _inventoryStacks;
+
+    internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Guild> _incomingGuildFounderHolders = new();
+
+    internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Quest> _incomingQuestOwnerHolders = new();
 
     internal override void CleanupOnDelete()
     {
@@ -67,6 +74,29 @@ public partial class Character : global::Pilot.Inventory.OopGenerated.Generated.
             target._incomingCharacterEquippedItemsHolders.Remove(this);
         }
         _equippedItems.Clear();
+        foreach (var target in _quickSlots.Keys)
+        {
+            target._incomingCharacterQuickSlotsHolders.Remove(this);
+        }
+        _quickSlots.Clear();
+        var snapInc_Guild_Founder = new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Guild>(_incomingGuildFounderHolders);
+        _incomingGuildFounderHolders.Clear();
+        foreach (var holder in snapInc_Guild_Founder)
+        {
+            if (global::System.Object.ReferenceEquals(holder.Founder, this))
+            {
+                holder.Founder = null;
+            }
+        }
+        var snapInc_Quest_Owner = new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Quest>(_incomingQuestOwnerHolders);
+        _incomingQuestOwnerHolders.Clear();
+        foreach (var holder in snapInc_Quest_Owner)
+        {
+            if (global::System.Object.ReferenceEquals(holder.Owner, this))
+            {
+                holder.Owner = null;
+            }
+        }
         _inventoryStacks.Clear();
     }
 }

@@ -73,14 +73,14 @@ public static class InventoryLogic
         }
 
         var fromStats = from.GetComponent<CharacterStats>();
-        if (fromStats.Gold < amount)
+        if (fromStats.Coins < amount)
         {
             return false;
         }
 
         var toStats = to.GetComponent<CharacterStats>();
-        fromStats.Gold -= amount;
-        toStats.Gold += amount;
+        fromStats.Coins -= amount;
+        toStats.Coins += amount;
 
         InventoryFactory.SetCharacterStats(from, in fromStats);
         InventoryFactory.SetCharacterStats(to, in toStats);

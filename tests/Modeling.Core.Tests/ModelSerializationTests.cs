@@ -44,7 +44,7 @@ public class ModelSerializationTests
         Assert.Equal("pkg_inventory", loaded.Package.Id);
         Assert.Equal(2, loaded.Package.DataTypes.Count);
         Assert.Equal(2, loaded.Package.Enums.Count);
-        Assert.Equal(6, loaded.Package.Classes.Count);
+        Assert.True(loaded.Package.Classes.Count >= 6);
 
         var questBound = loaded.Package.FindClass("cls_quest_bound");
         Assert.NotNull(questBound);

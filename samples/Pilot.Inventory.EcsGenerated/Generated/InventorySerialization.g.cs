@@ -35,6 +35,7 @@ public static partial class InventorySerialization
         registry.RegisterTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>("inv.tag.item");
         registry.RegisterTag<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentTag>("inv.tag.equipment");
         registry.RegisterTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestBoundTag>("inv.tag.quest_bound");
+        registry.RegisterTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>("inv.tag.quest");
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.IdentityData>(
             "inv.identity",
@@ -54,10 +55,12 @@ public static partial class InventorySerialization
             write: (w, c) =>
             {
                 w.WriteInt32("max_members", c.MaxMembers);
+                w.WriteNullableString("motto", c.Motto);
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo
             {
-                MaxMembers = r.ReadInt32("max_members")
+                MaxMembers = r.ReadInt32("max_members"),
+                Motto = r.ReadNullableString("motto")
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats>(
@@ -66,13 +69,13 @@ public static partial class InventorySerialization
             {
                 w.WriteInt32("level", c.Level);
                 w.WriteInt32("max_weight", c.MaxWeight);
-                w.WriteInt32("gold", c.Gold);
+                w.WriteInt32("gold", c.Coins);
             },
             read: r => new global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats
             {
                 Level = r.ReadInt32("level"),
                 MaxWeight = r.ReadInt32("max_weight"),
-                Gold = r.ReadInt32("gold")
+                Coins = r.ReadInt32("gold")
             });
 
         registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.ItemData>(
@@ -105,6 +108,29 @@ public static partial class InventorySerialization
                 DefenseBonus = r.ReadInt32("defense_bonus")
             });
 
+        registry.RegisterComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestData>(
+            "inv.quest_data",
+            write: (w, c) =>
+            {
+                w.WriteInt32("required_level", c.RequiredLevel);
+            },
+            read: r => new global::Pilot.Inventory.EcsGenerated.Generated.QuestData
+            {
+                RequiredLevel = r.ReadInt32("required_level")
+            });
+
+        registry.RegisterLinkComponent<global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink>(
+            "inv.guild_founder_link",
+            write: (w, link) =>
+            {
+                w.WriteEntityId("founder", link.Target);
+            },
+            read: r =>
+            {
+                int targetId = r.ReadEntityId("founder");
+                return store => new global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink { Target = store.GetEntityById(targetId) };
+            });
+
         registry.RegisterLinkComponent<global::Pilot.Inventory.EcsGenerated.Generated.CharacterGuildLink>(
             "inv.guild_member_link",
             write: (w, link) =>
@@ -129,6 +155,44 @@ public static partial class InventorySerialization
                 int targetId = r.ReadEntityId("item");
                 var la_Slot = r.ReadEnum<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentSlot>("slot");
                 return store => new global::Pilot.Inventory.EcsGenerated.Generated.CharacterEquippedItemsLink { Target = store.GetEntityById(targetId), Slot = la_Slot };
+            });
+
+        registry.RegisterLinkRelation<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>(
+            "inv.quick_slot_link",
+            write: (w, link) =>
+            {
+                w.WriteEntityId("item", link.Target);
+                w.WriteInt32("slot_index", link.SlotIndex);
+            },
+            read: r =>
+            {
+                int targetId = r.ReadEntityId("item");
+                var la_SlotIndex = r.ReadInt32("slot_index");
+                return store => new global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink { Target = store.GetEntityById(targetId), SlotIndex = la_SlotIndex };
+            });
+
+        registry.RegisterLinkComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestOwnerLink>(
+            "inv.quest_owner_link",
+            write: (w, link) =>
+            {
+                w.WriteEntityId("owner", link.Target);
+            },
+            read: r =>
+            {
+                int targetId = r.ReadEntityId("owner");
+                return store => new global::Pilot.Inventory.EcsGenerated.Generated.QuestOwnerLink { Target = store.GetEntityById(targetId) };
+            });
+
+        registry.RegisterLinkComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestRewardLink>(
+            "inv.quest_reward_link",
+            write: (w, link) =>
+            {
+                w.WriteEntityId("reward", link.Target);
+            },
+            read: r =>
+            {
+                int targetId = r.ReadEntityId("reward");
+                return store => new global::Pilot.Inventory.EcsGenerated.Generated.QuestRewardLink { Target = store.GetEntityById(targetId) };
             });
 
         registry.RegisterValueRelation<global::Pilot.Inventory.EcsGenerated.Generated.CharacterInventoryStacksRelation>(

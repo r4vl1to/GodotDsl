@@ -7,6 +7,7 @@
     "Components/GuildInfo.g.cs",
     "Components/IdentityData.g.cs",
     "Components/ItemData.g.cs",
+    "Components/QuestData.g.cs",
     "Enums/EquipmentSlot.g.cs",
     "Enums/ItemRarity.g.cs",
     "InventoryFactory.g.cs",
@@ -14,12 +15,17 @@
     "Relations/CharacterEquippedItemsLink.g.cs",
     "Relations/CharacterGuildLink.g.cs",
     "Relations/CharacterInventoryStacksRelation.g.cs",
+    "Relations/CharacterQuickSlotsLink.g.cs",
+    "Relations/GuildFounderLink.g.cs",
+    "Relations/QuestOwnerLink.g.cs",
+    "Relations/QuestRewardLink.g.cs",
     "Tags/BackpackItemTag.g.cs",
     "Tags/BankItemTag.g.cs",
     "Tags/CharacterTag.g.cs",
     "Tags/EquipmentTag.g.cs",
     "Tags/GuildTag.g.cs",
     "Tags/ItemTag.g.cs",
-    "Tags/QuestBoundTag.g.cs"
+    "Tags/QuestBoundTag.g.cs",
+    "Tags/QuestTag.g.cs"
   ]
 }

@@ -9,7 +9,7 @@ internal sealed class GeneratedOopInventoryDriver : IInventoryDriver
     private readonly InventoryContext _context = new();
 
     public DomainId CreateGuild(string code, string displayName, int maxMembers) =>
-        new(InventoryFactory.CreateGuild(_context, code, displayName, maxMembers).Id);
+        new(InventoryFactory.CreateGuild(_context, code, displayName, maxMembers, null).Id);
 
     public DomainId CreateCharacter(string code, string displayName, int level, int maxWeight, int gold) =>
         new(InventoryFactory.CreateCharacter(_context, code, displayName, level, maxWeight, gold).Id);
@@ -167,7 +167,7 @@ internal sealed class GeneratedOopInventoryDriver : IInventoryDriver
             amount);
 
     public int GetCharacterGold(DomainId character) =>
-        _context.GetRequired<Character>(character.Value, nameof(character), "Character").Gold;
+        _context.GetRequired<Character>(character.Value, nameof(character), "Character").Coins;
 
     private static ItemRarity ToRarity(DriverItemRarity rarity) => (ItemRarity)(int)rarity;
 

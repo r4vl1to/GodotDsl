@@ -161,7 +161,7 @@ public sealed class OopGeneratorTests
         Assert.Equal("c_aria", hero.Code);
         Assert.Equal("Aria", hero.DisplayName);
         Assert.Equal(5, hero.Level);
-        Assert.Equal(250, hero.Gold);
+        Assert.Equal(250, hero.Coins);
 
         Assert.False(InventoryFactory.HasQuestBound(hero));
         InventoryFactory.AddQuestBound(hero);

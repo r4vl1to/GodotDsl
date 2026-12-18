@@ -63,13 +63,13 @@ public static class InventoryLogic
 
     public static bool TryTransferGold(Character from, Character to, int amount)
     {
-        if (amount <= 0 || from.Gold < amount)
+        if (amount <= 0 || from.Coins < amount)
         {
             return false;
         }
 
-        from.Gold -= amount;
-        to.Gold += amount;
+        from.Coins -= amount;
+        to.Coins += amount;
         return true;
     }
 }

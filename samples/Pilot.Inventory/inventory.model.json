@@ -100,6 +100,14 @@
             "defaultValue": 50,
             "componentGroupId": "grp_guild_info",
             "serializationKey": "max_members"
+          },
+          {
+            "id": "attr_guild_motto",
+            "name": "Motto",
+            "typeId": "dt_string",
+            "isNullable": true,
+            "componentGroupId": "grp_guild_info",
+            "serializationKey": "motto"
           }
         ],
         "references": [
@@ -114,6 +122,19 @@
             "isDerivedOpposite": true,
             "isUnique": true,
             "isOrdered": false
+          },
+          {
+            "id": "ref_guild_founder",
+            "name": "Founder",
+            "targetClassId": "cls_character",
+            "cardinality": "ZeroOrOne",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "reassignPolicy": "Replace",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.guild_founder_link",
+            "targetFieldSerializationKey": "founder"
           }
         ],
         "valueRelations": []
@@ -153,7 +174,7 @@
           },
           {
             "id": "attr_char_gold",
-            "name": "Gold",
+            "name": "Coins",
             "typeId": "dt_int32",
             "isNullable": false,
             "defaultValue": 0,
@@ -223,6 +244,28 @@
               }
             ],
             "uniqueBy": [ "lattr_equipped_slot" ],
+            "duplicateTargetPolicy": "RejectIfLinkAttributesDiffer"
+          },
+          {
+            "id": "ref_character_quick_slots",
+            "name": "QuickSlots",
+            "targetClassId": "cls_item",
+            "cardinality": "ZeroOrMany",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.quick_slot_link",
+            "targetFieldSerializationKey": "item",
+            "linkAttributes": [
+              {
+                "id": "lattr_quick_slot_index",
+                "name": "SlotIndex",
+                "typeId": "dt_int32",
+                "serializationKey": "slot_index"
+              }
+            ],
+            "uniqueBy": [ "lattr_quick_slot_index" ],
             "duplicateTargetPolicy": "RejectIfLinkAttributesDiffer"
           }
         ],
@@ -355,6 +398,61 @@
         "componentGroups": [],
         "attributes": [],
         "references": [],
+        "valueRelations": []
+      },
+      {
+        "id": "cls_quest",
+        "name": "Quest",
+        "baseClassId": "cls_named_entity",
+        "isAbstract": false,
+        "isMarker": false,
+        "tagSerializationKey": "inv.tag.quest",
+        "componentGroups": [
+          {
+            "id": "grp_quest_data",
+            "name": "QuestData",
+            "serializationKey": "inv.quest_data"
+          }
+        ],
+        "attributes": [
+          {
+            "id": "attr_quest_required_level",
+            "name": "RequiredLevel",
+            "typeId": "dt_int32",
+            "isNullable": false,
+            "defaultValue": 1,
+            "componentGroupId": "grp_quest_data",
+            "serializationKey": "required_level"
+          }
+        ],
+        "references": [
+          {
+            "id": "ref_quest_owner",
+            "name": "Owner",
+            "targetClassId": "cls_character",
+            "cardinality": "ZeroOrOne",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "reassignPolicy": "Replace",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.quest_owner_link",
+            "targetFieldSerializationKey": "owner"
+          },
+          {
+            "id": "ref_quest_reward",
+            "name": "Reward",
+            "targetClassId": "cls_item",
+            "cardinality": "ZeroOrOne",
+            "isContainment": false,
+            "deletePolicy": "Orphan",
+            "reassignPolicy": "Replace",
+            "isUnique": true,
+            "isOrdered": false,
+            "serializationKey": "inv.quest_reward_link",
+            "targetFieldSerializationKey": "reward"
+          }
+        ],
         "valueRelations": []
       }
     ]

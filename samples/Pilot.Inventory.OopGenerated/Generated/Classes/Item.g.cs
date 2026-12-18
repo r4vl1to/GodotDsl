@@ -19,4 +19,28 @@ public partial class Item : global::Pilot.Inventory.OopGenerated.Generated.Named
     public global::Pilot.Inventory.OopGenerated.Generated.ItemRarity Rarity { get; set; }
     public int Weight { get; set; }
     public int Value { get; set; }
+
+    internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Character> _incomingCharacterQuickSlotsHolders = new();
+
+    internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Quest> _incomingQuestRewardHolders = new();
+
+    internal override void CleanupOnDelete()
+    {
+        base.CleanupOnDelete();
+        var snapInc_Character_QuickSlots = new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character>(_incomingCharacterQuickSlotsHolders);
+        _incomingCharacterQuickSlotsHolders.Clear();
+        foreach (var holder in snapInc_Character_QuickSlots)
+        {
+            holder._quickSlots.Remove(this);
+        }
+        var snapInc_Quest_Reward = new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Quest>(_incomingQuestRewardHolders);
+        _incomingQuestRewardHolders.Clear();
+        foreach (var holder in snapInc_Quest_Reward)
+        {
+            if (global::System.Object.ReferenceEquals(holder.Reward, this))
+            {
+                holder.Reward = null;
+            }
+        }
+    }
 }

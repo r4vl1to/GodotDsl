@@ -68,11 +68,12 @@ public sealed class FrifloProfileValidatorTests
     [Fact]
     public void ComponentSlotLimit_CountsGroupsLinksAndValueRelationsPlusInternals()
     {
-        // Pilot model has: 5 ComponentGroups + 2 non-containment non-derived References + 1 ValueRelation = 8 user slots.
-        // Plus 8 Friflo internals = 16 total. Adding 240 groups reaches 256 (valid + near warning);
-        // adding 241 groups reaches 257 (blocking error, 0 files emitted).
+        var baseModel = LoadPilotModel();
+        int baseUserSlots = CountUserComponentSlots(baseModel);
+        int slotsToReach256 = FrifloProfileValidator.MaxComponentSlots - FrifloProfileValidator.FrifloInternalComponentSlots - baseUserSlots;
+
         var atLimitModel = LoadPilotModel();
-        AddSyntheticGroups(atLimitModel, 240);
+        AddSyntheticGroups(atLimitModel, slotsToReach256);
 
         var pipeline = new ModelGenerationPipeline();
         var atLimit = pipeline.GenerateInMemory(atLimitModel, CreateFrifloGenModel());
@@ -80,7 +81,7 @@ public sealed class FrifloProfileValidatorTests
         Assert.Contains(atLimit.Warnings, w => w.Code == FrifloProfileValidationCodes.ComponentSlotLimitNear);
 
         var overLimitModel = LoadPilotModel();
-        AddSyntheticGroups(overLimitModel, 241);
+        AddSyntheticGroups(overLimitModel, slotsToReach256 + 1);
 
         var overLimit = pipeline.GenerateInMemory(overLimitModel, CreateFrifloGenModel());
         Assert.False(overLimit.Succeeded);
@@ -91,11 +92,12 @@ public sealed class FrifloProfileValidatorTests
     [Fact]
     public void TagSlotLimit_CountsConcreteClassesMarkersContainmentTagsPlusInternals()
     {
-        // Pilot model has: 4 concrete classes + 1 marker + 2 containment tags = 7 user tag slots.
-        // Plus 1 Friflo internal tag = 8 total. Adding 248 concrete classes reaches 256 (valid + near warning);
-        // adding 249 reaches 257 (blocking error, 0 files emitted).
+        var baseModel = LoadPilotModel();
+        int baseUserTags = CountUserTagSlots(baseModel);
+        int tagsToReach256 = FrifloProfileValidator.MaxTagSlots - FrifloProfileValidator.FrifloInternalTagSlots - baseUserTags;
+
         var atLimitModel = LoadPilotModel();
-        AddSyntheticConcreteClasses(atLimitModel, 248);
+        AddSyntheticConcreteClasses(atLimitModel, tagsToReach256);
 
         var pipeline = new ModelGenerationPipeline();
         var atLimit = pipeline.GenerateInMemory(atLimitModel, CreateFrifloGenModel());
@@ -103,12 +105,35 @@ public sealed class FrifloProfileValidatorTests
         Assert.Contains(atLimit.Warnings, w => w.Code == FrifloProfileValidationCodes.TagSlotLimitNear);
 
         var overLimitModel = LoadPilotModel();
-        AddSyntheticConcreteClasses(overLimitModel, 249);
+        AddSyntheticConcreteClasses(overLimitModel, tagsToReach256 + 1);
 
         var overLimit = pipeline.GenerateInMemory(overLimitModel, CreateFrifloGenModel());
         Assert.False(overLimit.Succeeded);
         Assert.Empty(overLimit.Files);
         Assert.Contains(overLimit.Errors, e => e.Code == FrifloProfileValidationCodes.TagSlotLimitExceeded);
+    }
+
+    private static int CountUserComponentSlots(ModelDocument model)
+    {
+        int count = 0;
+        foreach (var cls in model.Package.Classes)
+        {
+            count += cls.ComponentGroups.Count;
+            count += cls.References.Count(r => !r.IsContainment && !r.IsDerivedOpposite);
+            count += cls.ValueRelations.Count;
+        }
+        return count;
+    }
+
+    private static int CountUserTagSlots(ModelDocument model)
+    {
+        int count = 0;
+        foreach (var cls in model.Package.Classes)
+        {
+            if (!cls.IsAbstract) count++;
+            count += cls.References.Count(r => r.IsContainment);
+        }
+        return count;
     }
 
     [Fact]

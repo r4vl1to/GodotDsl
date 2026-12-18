@@ -32,7 +32,7 @@ public sealed class GeneratedEcsSerializationTests
 
         Assert.True(InventoryFactory.HasQuestBound(hero));
         Assert.False(InventoryFactory.HasQuestBound(ally));
-        Assert.Equal(275, hero.GetComponent<CharacterStats>().Gold);
+        Assert.Equal(275, hero.GetComponent<CharacterStats>().Coins);
         Assert.True(InventoryFactory.TryGetCharacterGuild(hero, out var heroGuild));
         Assert.Equal(guild, heroGuild);
         Assert.Equal(2, InventoryFactory.GetGuildMembers(guild).Count);

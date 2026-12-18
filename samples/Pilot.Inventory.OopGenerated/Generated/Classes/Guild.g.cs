@@ -8,20 +8,29 @@ namespace Pilot.Inventory.OopGenerated.Generated;
 
 public partial class Guild : global::Pilot.Inventory.OopGenerated.Generated.NamedEntity
 {
-    internal Guild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int maxMembers)
+    internal Guild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, int id, string code, string displayName, int maxMembers, string? motto)
         : base(context, id, code, displayName)
     {
         MaxMembers = maxMembers;
+        Motto = motto;
     }
 
     public int MaxMembers { get; set; }
+    public string? Motto { get; set; }
 
     internal readonly global::System.Collections.Generic.HashSet<global::Pilot.Inventory.OopGenerated.Generated.Character> _members = new();
     public global::System.Collections.Generic.IReadOnlyCollection<global::Pilot.Inventory.OopGenerated.Generated.Character> Members => _members;
 
+    public global::Pilot.Inventory.OopGenerated.Generated.Character? Founder { get; internal set; }
+
     internal override void CleanupOnDelete()
     {
         base.CleanupOnDelete();
+        if (Founder is not null)
+        {
+            Founder._incomingGuildFounderHolders.Remove(this);
+            Founder = null;
+        }
         var snapInc_Character_Guild = new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character>(_members);
         _members.Clear();
         foreach (var holder in snapInc_Character_Guild)

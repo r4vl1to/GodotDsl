@@ -10,7 +10,7 @@ internal sealed class GeneratedEcsInventoryDriver : IInventoryDriver
     private readonly EntityStore _store = new();
 
     public DomainId CreateGuild(string code, string displayName, int maxMembers) =>
-        new(InventoryFactory.CreateGuild(_store, code, displayName, maxMembers).Id);
+        new(InventoryFactory.CreateGuild(_store, code, displayName, maxMembers, null).Id);
 
     public DomainId CreateCharacter(string code, string displayName, int level, int maxWeight, int gold) =>
         new(InventoryFactory.CreateCharacter(_store, code, displayName, level, maxWeight, gold).Id);
@@ -129,7 +129,7 @@ internal sealed class GeneratedEcsInventoryDriver : IInventoryDriver
         InventoryLogic.TryTransferGold(GetEntity(fromCharacter), GetEntity(toCharacter), amount);
 
     public int GetCharacterGold(DomainId character) =>
-        GetEntity(character).GetComponent<CharacterStats>().Gold;
+        GetEntity(character).GetComponent<CharacterStats>().Coins;
 
     private Entity GetEntity(DomainId id) => _store.GetEntityById(id.Value);
 

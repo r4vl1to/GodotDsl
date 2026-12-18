@@ -8,18 +8,18 @@ namespace Pilot.Inventory.EcsGenerated.Generated;
 
 public static partial class InventoryFactory
 {
-    public static global::Friflo.Engine.ECS.Entity CreateGuild(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int maxMembers)
+    public static global::Friflo.Engine.ECS.Entity CreateGuild(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int maxMembers, string? motto)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
-        var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo { MaxMembers = maxMembers }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>());
+        var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.GuildInfo { MaxMembers = maxMembers, Motto = motto }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>());
         OnGuildCreated(entity);
         return entity;
     }
 
-    public static global::Friflo.Engine.ECS.Entity CreateCharacter(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int level, int maxWeight, int gold)
+    public static global::Friflo.Engine.ECS.Entity CreateCharacter(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int level, int maxWeight, int coins)
     {
         global::System.ArgumentNullException.ThrowIfNull(store);
-        var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats { Level = level, MaxWeight = maxWeight, Gold = gold }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>());
+        var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.CharacterStats { Level = level, MaxWeight = maxWeight, Coins = coins }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>());
         OnCharacterCreated(entity);
         return entity;
     }
@@ -40,10 +40,21 @@ public static partial class InventoryFactory
         return entity;
     }
 
+    public static global::Friflo.Engine.ECS.Entity CreateQuest(global::Friflo.Engine.ECS.EntityStore store, string code, string displayName, int requiredLevel)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(store);
+        var entity = global::Friflo.Engine.ECS.EntityStoreExtensions.CreateEntity(store, new global::Pilot.Inventory.EcsGenerated.Generated.IdentityData { Code = code, DisplayName = displayName }, new global::Pilot.Inventory.EcsGenerated.Generated.QuestData { RequiredLevel = requiredLevel }, global::Friflo.Engine.ECS.Tags.Get<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>());
+        OnQuestCreated(entity);
+        return entity;
+    }
+
     static partial void OnGuildCreated(global::Friflo.Engine.ECS.Entity entity);
     static partial void OnCharacterCreated(global::Friflo.Engine.ECS.Entity entity);
     static partial void OnItemCreated(global::Friflo.Engine.ECS.Entity entity);
     static partial void OnEquipmentCreated(global::Friflo.Engine.ECS.Entity entity);
+    static partial void OnQuestCreated(global::Friflo.Engine.ECS.Entity entity);
+    static partial void OnBeforeSetGuildFounder(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterSetGuildFounder(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnBeforeSetCharacterGuild(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
     static partial void OnAfterSetCharacterGuild(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnBeforeAddCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
@@ -53,10 +64,17 @@ public static partial class InventoryFactory
     static partial void OnBeforeAddCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
     static partial void OnAfterAddCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnAfterRemoveCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnBeforeAddCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterAddCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnAfterRemoveCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnBeforeSetQuestOwner(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterSetQuestOwner(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnBeforeSetQuestReward(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterSetQuestReward(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
 
     public static void SetIdentityData(global::Friflo.Engine.ECS.Entity entity, in global::Pilot.Inventory.EcsGenerated.Generated.IdentityData value)
     {
-        if (entity.IsNull || !(entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>() || entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>() || entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>()))
+        if (entity.IsNull || !(entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>() || entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>() || entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>() || entity.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>()))
         {
             throw new global::System.ArgumentException("Se esperaba una entidad válida de tipo NamedEntity.", nameof(entity));
         }
@@ -87,6 +105,12 @@ public static partial class InventoryFactory
         entity.AddComponent(value);
     }
 
+    public static void SetQuestData(global::Friflo.Engine.ECS.Entity entity, in global::Pilot.Inventory.EcsGenerated.Generated.QuestData value)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(entity, nameof(entity), "Quest");
+        entity.AddComponent(value);
+    }
+
     public static void AddQuestBound(global::Friflo.Engine.ECS.Entity entity)
     {
         RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(entity, nameof(entity), "QuestBound");
@@ -114,6 +138,47 @@ public static partial class InventoryFactory
             result.Add(link.Entity);
         }
         return result;
+    }
+
+    public static bool TrySetGuildFounder(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>(owner, nameof(owner), "Guild");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(target, nameof(target), "Character");
+        bool allow = true;
+        OnBeforeSetGuildFounder(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        owner.AddComponent(new global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink { Target = target });
+        OnAfterSetGuildFounder(owner, target);
+        return true;
+    }
+
+    public static void SetGuildFounder(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        if (!TrySetGuildFounder(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Guild.Founder para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearGuildFounder(global::Friflo.Engine.ECS.Entity owner)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>(owner, nameof(owner), "Guild");
+        owner.RemoveComponent<global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink>();
+    }
+
+    public static bool TryGetGuildFounder(global::Friflo.Engine.ECS.Entity owner, out global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.GuildTag>(owner, nameof(owner), "Guild");
+        if (owner.TryGetComponent<global::Pilot.Inventory.EcsGenerated.Generated.GuildFounderLink>(out var link) && !link.Target.IsNull)
+        {
+            target = link.Target;
+            return true;
+        }
+        target = default;
+        return false;
     }
 
     public static bool TrySetCharacterGuild(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
@@ -285,6 +350,168 @@ public static partial class InventoryFactory
         return result;
     }
 
+    public static bool TryAddCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, int slotIndex) => TryAddCharacterQuickSlotsInternal(owner, target, slotIndex, out _);
+
+    public static void AddCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, int slotIndex)
+    {
+        if (!TryAddCharacterQuickSlotsInternal(owner, target, slotIndex, out var failureReason))
+        {
+            throw new global::System.InvalidOperationException(failureReason);
+        }
+    }
+
+    private static bool TryAddCharacterQuickSlotsInternal(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, int slotIndex, out string? failureReason)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        bool allow = true;
+        OnBeforeAddCharacterQuickSlots(owner, target, ref allow);
+        if (!allow)
+        {
+            failureReason = $"No se puede añadir la entidad {target.Id} a Character.QuickSlots en {owner.Id}: regla rechazada.";
+            return false;
+        }
+        foreach (var existing in global::Friflo.Engine.ECS.RelationExtensions.GetRelations<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>(owner))
+        {
+            if (existing.Target == target)
+            {
+                if (global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(existing.SlotIndex, slotIndex))
+                {
+                    failureReason = null;
+                    return true;
+                }
+                failureReason = $"La entidad {target.Id} ya está enlazada en Character.QuickSlots de {owner.Id} con atributos distintos; elimínala antes de reasignar.";
+                return false;
+            }
+            if (global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(existing.SlotIndex, slotIndex))
+            {
+                failureReason = $"Conflicto de unicidad (UniqueBy) en Character.QuickSlots de {owner.Id}.";
+                return false;
+            }
+        }
+        var newLink = new global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink { Target = target, SlotIndex = slotIndex };
+        global::Friflo.Engine.ECS.RelationExtensions.AddRelation(owner, in newLink);
+        OnAfterAddCharacterQuickSlots(owner, target);
+        failureReason = null;
+        return true;
+    }
+
+    public static bool RemoveCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        bool removed = global::Friflo.Engine.ECS.RelationExtensions.RemoveRelation<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>(owner, target);
+        if (removed)
+        {
+            OnAfterRemoveCharacterQuickSlots(owner, target);
+        }
+        return removed;
+    }
+
+    public static global::System.Collections.Generic.List<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink> GetCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
+        var result = new global::System.Collections.Generic.List<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>();
+        foreach (var link in global::Friflo.Engine.ECS.RelationExtensions.GetRelations<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>(owner))
+        {
+            result.Add(link);
+        }
+        return result;
+    }
+
+    public static global::System.Collections.Generic.List<global::Friflo.Engine.ECS.Entity> GetCharacterQuickSlotsHolders(global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        var result = new global::System.Collections.Generic.List<global::Friflo.Engine.ECS.Entity>();
+        foreach (var link in global::Friflo.Engine.ECS.RelationExtensions.GetIncomingLinks<global::Pilot.Inventory.EcsGenerated.Generated.CharacterQuickSlotsLink>(target))
+        {
+            result.Add(link.Entity);
+        }
+        return result;
+    }
+
+    public static bool TrySetQuestOwner(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(target, nameof(target), "Character");
+        bool allow = true;
+        OnBeforeSetQuestOwner(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        owner.AddComponent(new global::Pilot.Inventory.EcsGenerated.Generated.QuestOwnerLink { Target = target });
+        OnAfterSetQuestOwner(owner, target);
+        return true;
+    }
+
+    public static void SetQuestOwner(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        if (!TrySetQuestOwner(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Quest.Owner para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearQuestOwner(global::Friflo.Engine.ECS.Entity owner)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        owner.RemoveComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestOwnerLink>();
+    }
+
+    public static bool TryGetQuestOwner(global::Friflo.Engine.ECS.Entity owner, out global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        if (owner.TryGetComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestOwnerLink>(out var link) && !link.Target.IsNull)
+        {
+            target = link.Target;
+            return true;
+        }
+        target = default;
+        return false;
+    }
+
+    public static bool TrySetQuestReward(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        bool allow = true;
+        OnBeforeSetQuestReward(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        owner.AddComponent(new global::Pilot.Inventory.EcsGenerated.Generated.QuestRewardLink { Target = target });
+        OnAfterSetQuestReward(owner, target);
+        return true;
+    }
+
+    public static void SetQuestReward(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        if (!TrySetQuestReward(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Quest.Reward para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearQuestReward(global::Friflo.Engine.ECS.Entity owner)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        owner.RemoveComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestRewardLink>();
+    }
+
+    public static bool TryGetQuestReward(global::Friflo.Engine.ECS.Entity owner, out global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(owner, nameof(owner), "Quest");
+        if (owner.TryGetComponent<global::Pilot.Inventory.EcsGenerated.Generated.QuestRewardLink>(out var link) && !link.Target.IsNull)
+        {
+            target = link.Target;
+            return true;
+        }
+        target = default;
+        return false;
+    }
+
     public static void SetCharacterInventoryStacks(global::Friflo.Engine.ECS.Entity owner, in global::Pilot.Inventory.EcsGenerated.Generated.CharacterInventoryStacksRelation entry)
     {
         RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
@@ -344,6 +571,13 @@ public static partial class InventoryFactory
     public static void DeleteEquipment(global::Friflo.Engine.ECS.Entity entity)
     {
         RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.EquipmentTag>(entity, nameof(entity), "Equipment");
+        using var deleteScope = global::Runtime.Friflo.Diagnostics.ManagedDeleteScope.Enter(entity.Store);
+        entity.DeleteEntity();
+    }
+
+    public static void DeleteQuest(global::Friflo.Engine.ECS.Entity entity)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.QuestTag>(entity, nameof(entity), "Quest");
         using var deleteScope = global::Runtime.Friflo.Diagnostics.ManagedDeleteScope.Enter(entity.Store);
         entity.DeleteEntity();
     }

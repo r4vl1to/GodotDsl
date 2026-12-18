@@ -11,4 +11,6 @@ public partial struct GuildInfo : global::Friflo.Engine.ECS.IComponent
 {
     [global::Friflo.Json.Fliox.Serialize("max_members")]
     public int MaxMembers;
+    [global::Friflo.Json.Fliox.Serialize("motto")]
+    public string? Motto;
 }

@@ -448,26 +448,26 @@ public sealed class FrifloGeneratorAndManifestTests
         // Gate 3 style: relation with explicit LinkAttribute (no SourceTargetAttributeId) + UniqueBy
         model.Package.FindClass("cls_character")!.References.Add(new ReferenceDefinition
         {
-            Id = "ref_char_quick_slots",
-            Name = "QuickSlots",
+            Id = "ref_char_hotbar_pins",
+            Name = "HotbarPins",
             TargetClassId = "cls_item",
             Cardinality = ReferenceCardinality.ZeroOrMany,
             IsContainment = false,
             DeletePolicy = DeletePolicy.Orphan,
-            SerializationKey = "inv.quick_slots",
+            SerializationKey = "inv.hotbar_pins",
             TargetFieldSerializationKey = "item",
             LinkAttributes =
             [
                 new LinkAttributeDefinition
                 {
-                    Id = "lattr_quick_slot_idx",
-                    Name = "SlotIndex",
+                    Id = "lattr_hotbar_pin_idx",
+                    Name = "PinIndex",
                     TypeId = "dt_int32",
                     SourceTargetAttributeId = null,
-                    SerializationKey = "slot_index"
+                    SerializationKey = "pin_index"
                 }
             ],
-            UniqueBy = ["lattr_quick_slot_idx"],
+            UniqueBy = ["lattr_hotbar_pin_idx"],
             DuplicateTargetPolicy = DuplicateTargetPolicy.RejectIfLinkAttributesDiffer
         });
 
@@ -478,11 +478,11 @@ public sealed class FrifloGeneratorAndManifestTests
         Assert.Contains(result.Files, f => f.RelativePath == "Tags/TradeOfferTag.g.cs");
         Assert.Contains(result.Files, f => f.RelativePath == "Relations/TradeOfferSellerLink.g.cs");
         Assert.Contains(result.Files, f => f.RelativePath == "Relations/TradeOfferOfferedItemsLink.g.cs");
-        Assert.Contains(result.Files, f => f.RelativePath == "Relations/CharacterQuickSlotsLink.g.cs");
+        Assert.Contains(result.Files, f => f.RelativePath == "Relations/CharacterHotbarPinsLink.g.cs");
 
         var factoryFile = Assert.Single(result.Files, f => f.RelativePath == "InventoryFactory.g.cs");
         Assert.Contains("CreateTradeOffer(global::Friflo.Engine.ECS.EntityStore store, global::Friflo.Engine.ECS.Entity seller)", factoryFile.Content);
-        Assert.Contains("TryAddCharacterQuickSlots(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, int slotIndex)", factoryFile.Content);
+        Assert.Contains("TryAddCharacterHotbarPins(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, int pinIndex)", factoryFile.Content);
     }
 
     private sealed class AlwaysFailFrifloValidator : IProfileValidator

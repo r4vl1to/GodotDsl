@@ -8,21 +8,21 @@ namespace Pilot.Inventory.OopGenerated.Generated;
 
 public static partial class InventoryFactory
 {
-    public static global::Pilot.Inventory.OopGenerated.Generated.Guild CreateGuild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int maxMembers)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Guild CreateGuild(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int maxMembers, string? motto)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
-        var instance = new global::Pilot.Inventory.OopGenerated.Generated.Guild(context, id, code, displayName, maxMembers);
+        var instance = new global::Pilot.Inventory.OopGenerated.Generated.Guild(context, id, code, displayName, maxMembers, motto);
         context.Register(instance);
         OnGuildCreated(instance);
         return instance;
     }
 
-    public static global::Pilot.Inventory.OopGenerated.Generated.Character CreateCharacter(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int level, int maxWeight, int gold)
+    public static global::Pilot.Inventory.OopGenerated.Generated.Character CreateCharacter(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int level, int maxWeight, int coins)
     {
         global::System.ArgumentNullException.ThrowIfNull(context);
         int id = context.AllocateId();
-        var instance = new global::Pilot.Inventory.OopGenerated.Generated.Character(context, id, code, displayName, level, maxWeight, gold);
+        var instance = new global::Pilot.Inventory.OopGenerated.Generated.Character(context, id, code, displayName, level, maxWeight, coins);
         context.Register(instance);
         OnCharacterCreated(instance);
         return instance;
@@ -48,10 +48,23 @@ public static partial class InventoryFactory
         return instance;
     }
 
+    public static global::Pilot.Inventory.OopGenerated.Generated.Quest CreateQuest(global::Pilot.Inventory.OopGenerated.Generated.InventoryContext context, string code, string displayName, int requiredLevel)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(context);
+        int id = context.AllocateId();
+        var instance = new global::Pilot.Inventory.OopGenerated.Generated.Quest(context, id, code, displayName, requiredLevel);
+        context.Register(instance);
+        OnQuestCreated(instance);
+        return instance;
+    }
+
     static partial void OnGuildCreated(global::Pilot.Inventory.OopGenerated.Generated.Guild instance);
     static partial void OnCharacterCreated(global::Pilot.Inventory.OopGenerated.Generated.Character instance);
     static partial void OnItemCreated(global::Pilot.Inventory.OopGenerated.Generated.Item instance);
     static partial void OnEquipmentCreated(global::Pilot.Inventory.OopGenerated.Generated.Equipment instance);
+    static partial void OnQuestCreated(global::Pilot.Inventory.OopGenerated.Generated.Quest instance);
+    static partial void OnBeforeSetGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner, global::Pilot.Inventory.OopGenerated.Generated.Character target, ref bool allow);
+    static partial void OnAfterSetGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner, global::Pilot.Inventory.OopGenerated.Generated.Character target);
     static partial void OnBeforeSetCharacterGuild(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Guild target, ref bool allow);
     static partial void OnAfterSetCharacterGuild(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Guild target);
     static partial void OnBeforeAddCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
@@ -61,6 +74,13 @@ public static partial class InventoryFactory
     static partial void OnBeforeAddCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target, ref bool allow);
     static partial void OnAfterAddCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target);
     static partial void OnAfterRemoveCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target);
+    static partial void OnBeforeAddCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
+    static partial void OnAfterAddCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
+    static partial void OnAfterRemoveCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
+    static partial void OnBeforeSetQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Character target, ref bool allow);
+    static partial void OnAfterSetQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Character target);
+    static partial void OnBeforeSetQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
+    static partial void OnAfterSetQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
 
     public static void AddQuestBound(global::Pilot.Inventory.OopGenerated.Generated.Character target)
     {
@@ -84,6 +104,56 @@ public static partial class InventoryFactory
     {
         RequireAlive(owner, nameof(owner), "Guild");
         return new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character>(owner._members);
+    }
+
+    public static bool TrySetGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner, global::Pilot.Inventory.OopGenerated.Generated.Character target)
+    {
+        RequireAlive(owner, nameof(owner), "Guild");
+        RequireAlive(target, nameof(target), "Character");
+        bool allow = true;
+        OnBeforeSetGuildFounder(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        if (owner.Founder is not null)
+        {
+            owner.Founder._incomingGuildFounderHolders.Remove(owner);
+        }
+        owner.Founder = target;
+        target._incomingGuildFounderHolders.Add(owner);
+        OnAfterSetGuildFounder(owner, target);
+        return true;
+    }
+
+    public static void SetGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner, global::Pilot.Inventory.OopGenerated.Generated.Character target)
+    {
+        if (!TrySetGuildFounder(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Guild.Founder para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner)
+    {
+        RequireAlive(owner, nameof(owner), "Guild");
+        if (owner.Founder is not null)
+        {
+            owner.Founder._incomingGuildFounderHolders.Remove(owner);
+            owner.Founder = null;
+        }
+    }
+
+    public static bool TryGetGuildFounder(global::Pilot.Inventory.OopGenerated.Generated.Guild owner, out global::Pilot.Inventory.OopGenerated.Generated.Character? target)
+    {
+        RequireAlive(owner, nameof(owner), "Guild");
+        if (owner.Founder is { IsDeleted: false } current)
+        {
+            target = current;
+            return true;
+        }
+        target = null;
+        return false;
     }
 
     public static bool TrySetCharacterGuild(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Guild target)
@@ -259,6 +329,178 @@ public static partial class InventoryFactory
         return new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character>(target._incomingCharacterEquippedItemsHolders);
     }
 
+    public static bool TryAddCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, int slotIndex) => TryAddCharacterQuickSlotsInternal(owner, target, slotIndex, out _);
+
+    public static void AddCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, int slotIndex)
+    {
+        if (!TryAddCharacterQuickSlotsInternal(owner, target, slotIndex, out var failureReason))
+        {
+            throw new global::System.InvalidOperationException(failureReason);
+        }
+    }
+
+    private static bool TryAddCharacterQuickSlotsInternal(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, int slotIndex, out string? failureReason)
+    {
+        RequireAlive(owner, nameof(owner), "Character");
+        RequireAlive(target, nameof(target), "Item");
+        bool allow = true;
+        OnBeforeAddCharacterQuickSlots(owner, target, ref allow);
+        if (!allow)
+        {
+            failureReason = $"No se puede añadir el objeto {target.Id} a Character.QuickSlots en {owner.Id}: regla rechazada.";
+            return false;
+        }
+        foreach (var existing in owner._quickSlots.Values)
+        {
+            if (global::System.Object.ReferenceEquals(existing.Target, target))
+            {
+                if (global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(existing.SlotIndex, slotIndex))
+                {
+                    failureReason = null;
+                    return true;
+                }
+                failureReason = $"El objeto {target.Id} ya está enlazado en Character.QuickSlots de {owner.Id} con atributos distintos; elimínalo antes de reasignar.";
+                return false;
+            }
+            if (global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(existing.SlotIndex, slotIndex))
+            {
+                failureReason = $"Conflicto de unicidad (UniqueBy) en Character.QuickSlots de {owner.Id}.";
+                return false;
+            }
+        }
+        var newLink = new global::Pilot.Inventory.OopGenerated.Generated.CharacterQuickSlotsLink(target, slotIndex);
+        owner._quickSlots[target] = newLink;
+        target._incomingCharacterQuickSlotsHolders.Add(owner);
+        OnAfterAddCharacterQuickSlots(owner, target);
+        failureReason = null;
+        return true;
+    }
+
+    public static bool RemoveCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        RequireAlive(owner, nameof(owner), "Character");
+        RequireAlive(target, nameof(target), "Item");
+        bool removed = owner._quickSlots.Remove(target);
+        if (removed)
+        {
+            target._incomingCharacterQuickSlotsHolders.Remove(owner);
+            OnAfterRemoveCharacterQuickSlots(owner, target);
+        }
+        return removed;
+    }
+
+    public static global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.CharacterQuickSlotsLink> GetCharacterQuickSlots(global::Pilot.Inventory.OopGenerated.Generated.Character owner)
+    {
+        RequireAlive(owner, nameof(owner), "Character");
+        return new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.CharacterQuickSlotsLink>(owner._quickSlots.Values);
+    }
+
+    public static global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character> GetCharacterQuickSlotsHolders(global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        RequireAlive(target, nameof(target), "Item");
+        return new global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Character>(target._incomingCharacterQuickSlotsHolders);
+    }
+
+    public static bool TrySetQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Character target)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        RequireAlive(target, nameof(target), "Character");
+        bool allow = true;
+        OnBeforeSetQuestOwner(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        if (owner.Owner is not null)
+        {
+            owner.Owner._incomingQuestOwnerHolders.Remove(owner);
+        }
+        owner.Owner = target;
+        target._incomingQuestOwnerHolders.Add(owner);
+        OnAfterSetQuestOwner(owner, target);
+        return true;
+    }
+
+    public static void SetQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Character target)
+    {
+        if (!TrySetQuestOwner(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Quest.Owner para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        if (owner.Owner is not null)
+        {
+            owner.Owner._incomingQuestOwnerHolders.Remove(owner);
+            owner.Owner = null;
+        }
+    }
+
+    public static bool TryGetQuestOwner(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, out global::Pilot.Inventory.OopGenerated.Generated.Character? target)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        if (owner.Owner is { IsDeleted: false } current)
+        {
+            target = current;
+            return true;
+        }
+        target = null;
+        return false;
+    }
+
+    public static bool TrySetQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        RequireAlive(target, nameof(target), "Item");
+        bool allow = true;
+        OnBeforeSetQuestReward(owner, target, ref allow);
+        if (!allow)
+        {
+            return false;
+        }
+        if (owner.Reward is not null)
+        {
+            owner.Reward._incomingQuestRewardHolders.Remove(owner);
+        }
+        owner.Reward = target;
+        target._incomingQuestRewardHolders.Add(owner);
+        OnAfterSetQuestReward(owner, target);
+        return true;
+    }
+
+    public static void SetQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        if (!TrySetQuestReward(owner, target))
+        {
+            throw new global::System.InvalidOperationException($"No se puede asignar Quest.Reward para {owner.Id} -> {target.Id}.");
+        }
+    }
+
+    public static void ClearQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        if (owner.Reward is not null)
+        {
+            owner.Reward._incomingQuestRewardHolders.Remove(owner);
+            owner.Reward = null;
+        }
+    }
+
+    public static bool TryGetQuestReward(global::Pilot.Inventory.OopGenerated.Generated.Quest owner, out global::Pilot.Inventory.OopGenerated.Generated.Item? target)
+    {
+        RequireAlive(owner, nameof(owner), "Quest");
+        if (owner.Reward is { IsDeleted: false } current)
+        {
+            target = current;
+            return true;
+        }
+        target = null;
+        return false;
+    }
+
     public static void SetCharacterInventoryStacks(global::Pilot.Inventory.OopGenerated.Generated.Character owner, in global::Pilot.Inventory.OopGenerated.Generated.CharacterInventoryStacksEntry entry)
     {
         RequireAlive(owner, nameof(owner), "Character");
@@ -310,6 +552,12 @@ public static partial class InventoryFactory
     public static void DeleteEquipment(global::Pilot.Inventory.OopGenerated.Generated.Equipment target)
     {
         RequireAlive(target, nameof(target), "Equipment");
+        DeleteObjectInternal(target);
+    }
+
+    public static void DeleteQuest(global::Pilot.Inventory.OopGenerated.Generated.Quest target)
+    {
+        RequireAlive(target, nameof(target), "Quest");
         DeleteObjectInternal(target);
     }
 
