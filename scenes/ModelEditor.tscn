@@ -52,6 +52,16 @@ layout_mode = 2
 disabled = true
 text = "Guardar"
 
+[node name="UndoButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Deshacer"
+
+[node name="RedoButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
+layout_mode = 2
+disabled = true
+text = "Rehacer"
+
 [node name="AutoLayoutButton" type="Button" parent="RootLayout/TopBarPanel/TopBarColumn/TopBar"]
 layout_mode = 2
 disabled = true

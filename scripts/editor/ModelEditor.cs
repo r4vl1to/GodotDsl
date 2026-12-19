@@ -54,6 +54,8 @@ public partial class ModelEditor : Control
 	private Button _openButton = null!;
 	private Button _addClassButton = null!;
 	private Button _saveButton = null!;
+	private Button _undoButton = null!;
+	private Button _redoButton = null!;
 	private Button _autoLayoutButton = null!;
 	private Button _validateButton = null!;
 	private Button _generateButton = null!;
@@ -121,6 +123,8 @@ public partial class ModelEditor : Control
 		_openButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/OpenButton");
 		_addClassButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AddClassButton");
 		_saveButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/SaveButton");
+		_undoButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/UndoButton");
+		_redoButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/RedoButton");
 		_autoLayoutButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/AutoLayoutButton");
 		_validateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/ValidateButton");
 		_generateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/GenerateButton");
@@ -195,6 +199,8 @@ public partial class ModelEditor : Control
 		_openButton.Pressed += OnOpenButtonPressed;
 		_addClassButton.Pressed += OnAddClassButtonPressed;
 		_saveButton.Pressed += OnSaveButtonPressed;
+		_undoButton.Pressed += OnUndoButtonPressed;
+		_redoButton.Pressed += OnRedoButtonPressed;
 		_autoLayoutButton.Pressed += OnAutoLayoutButtonPressed;
 		_validateButton.Pressed += OnValidateButtonPressed;
 		_generateButton.Pressed += OnGenerateButtonPressed;
@@ -218,6 +224,7 @@ public partial class ModelEditor : Control
 
 		_graphEdit.NodeSelected += OnGraphNodeSelected;
 		_graphEdit.NodeDeselected += OnGraphNodeDeselected;
+		_graphEdit.EndNodeMove += OnGraphEndNodeMove;
 
 		_editingService.Changed += OnModelChanged;
 		_editingService.DirtyStateChanged += OnDirtyStateChanged;
@@ -232,6 +239,110 @@ public partial class ModelEditor : Control
 	{
 		_editingService.Changed -= OnModelChanged;
 		_editingService.DirtyStateChanged -= OnDirtyStateChanged;
+	}
+
+	public override void _ShortcutInput(InputEvent @event)
+	{
+		if (!_editingService.IsLoaded || IsAnyModalDialogVisible())
+		{
+			return;
+		}
+
+		if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
+		{
+			return;
+		}
+
+		bool ctrlOrMeta = keyEvent.CtrlPressed || keyEvent.MetaPressed;
+		if (!ctrlOrMeta)
+		{
+			return;
+		}
+
+		// Let LineEdit handle its own text undo/redo while focused.
+		if (GetViewport().GuiGetFocusOwner() is LineEdit)
+		{
+			return;
+		}
+
+		if (keyEvent.Keycode == Key.Z && keyEvent.ShiftPressed)
+		{
+			OnRedoButtonPressed();
+			GetViewport().SetInputAsHandled();
+		}
+		else if (keyEvent.Keycode == Key.Z)
+		{
+			OnUndoButtonPressed();
+			GetViewport().SetInputAsHandled();
+		}
+		else if (keyEvent.Keycode == Key.Y)
+		{
+			OnRedoButtonPressed();
+			GetViewport().SetInputAsHandled();
+		}
+	}
+
+	private bool IsAnyModalDialogVisible() =>
+		_openFileDialog.Visible ||
+		_saveFileDialog.Visible ||
+		_outputDirDialog.Visible ||
+		_confirmDeleteDialog.Visible ||
+		_helpDialog.Visible ||
+		_generateConfigDialog.Visible;
+
+	private void OnUndoButtonPressed()
+	{
+		if (!_editingService.CanUndo)
+		{
+			return;
+		}
+
+		try
+		{
+			string undone = _editingService.Undo();
+			SetStatus($"Deshecho: {undone}.", isWarning: false);
+		}
+		catch (Exception ex)
+		{
+			SetStatus($"No se pudo deshacer: {ex.Message}", isWarning: true);
+		}
+	}
+
+	private void OnRedoButtonPressed()
+	{
+		if (!_editingService.CanRedo)
+		{
+			return;
+		}
+
+		try
+		{
+			string redone = _editingService.Redo();
+			SetStatus($"Rehecho: {redone}.", isWarning: false);
+		}
+		catch (Exception ex)
+		{
+			SetStatus($"No se pudo rehacer: {ex.Message}", isWarning: true);
+		}
+	}
+
+	private void OnGraphEndNodeMove()
+	{
+		if (_isRendering || !_editingService.IsLoaded)
+		{
+			return;
+		}
+
+		var movedPositions = new Dictionary<string, NodePosition>(StringComparer.Ordinal);
+		foreach (var (classId, graphNode) in _graphNodesByClassId)
+		{
+			if (GodotObject.IsInstanceValid(graphNode))
+			{
+				movedPositions[classId] = new NodePosition(graphNode.PositionOffset.X, graphNode.PositionOffset.Y);
+			}
+		}
+
+		_editingService.MoveClasses(movedPositions);
 	}
 
 	public void OpenModelFile(string path)
@@ -999,10 +1110,19 @@ public partial class ModelEditor : Control
 		bool loaded = _editingService.IsLoaded;
 		_addClassButton.Disabled = !loaded;
 		_saveButton.Disabled = !loaded;
+		_undoButton.Disabled = !_editingService.CanUndo;
+		_redoButton.Disabled = !_editingService.CanRedo;
 		_autoLayoutButton.Disabled = !loaded;
 		_validateButton.Disabled = !loaded;
 		_generateButton.Disabled = !loaded;
 		_destinationButton.Disabled = !loaded;
+
+		_undoButton.TooltipText = _editingService.CanUndo
+			? $"Deshacer: {_editingService.NextUndoDescription} (Ctrl+Z)"
+			: "No hay cambios para deshacer (Ctrl+Z)";
+		_redoButton.TooltipText = _editingService.CanRedo
+			? $"Rehacer: {_editingService.NextRedoDescription} (Ctrl+Y / Ctrl+Shift+Z)"
+			: "No hay cambios para rehacer (Ctrl+Y / Ctrl+Shift+Z)";
 
 		string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
 		_saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
@@ -1211,17 +1331,6 @@ public partial class ModelEditor : Control
 		};
 
 		ApplyTitlebarStyle(graphNode, nodeView);
-
-		string capturedClassId = nodeView.ClassId;
-		graphNode.PositionOffsetChanged += () =>
-		{
-			if (_isRendering || !_editingService.IsLoaded)
-			{
-				return;
-			}
-
-			_editingService.SetClassPosition(capturedClassId, graphNode.PositionOffset.X, graphNode.PositionOffset.Y);
-		};
 
 		foreach (var row in nodeView.Rows)
 		{
