@@ -33,6 +33,18 @@ namespace Pilot.Inventory.Generated
             UnequipFromHolders(item, keepOwner: null);
         }
 
+        static partial void OnAfterRemoveBackpackItem(Entity character, Entity item)
+        {
+            // Sacar un equipo de la mochila lo desequipa: solo puede estar equipado si permanece en la mochila del portador.
+            UnequipFromHolders(item, keepOwner: null);
+        }
+
+        static partial void OnAfterRemoveBankItem(Entity character, Entity item)
+        {
+            // Coherente con la regla del banco: sacar del contenedor garantiza que no quede equipado por nadie.
+            UnequipFromHolders(item, keepOwner: null);
+        }
+
         private static void UnequipFromHolders(Entity item, Entity? keepOwner)
         {
             if (!item.Tags.Has<EquipmentTag>()) return;

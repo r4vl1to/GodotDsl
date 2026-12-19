@@ -163,11 +163,11 @@ public static class SupportedSubsetValidator
 
         if (reference.IsContainment)
         {
-            if (reference.Cardinality != ReferenceCardinality.ZeroOrMany)
+            if (reference.Cardinality is not (ReferenceCardinality.ZeroOrMany or ReferenceCardinality.OneOrMany))
             {
                 AddUnsupported(
                     diagnostics,
-                    $"Containment reference '{owner.Name}.{reference.Name}' with cardinality '{reference.Cardinality}' is not supported; only ZeroOrMany containment is supported in Phase 2.",
+                    $"Containment reference '{owner.Name}.{reference.Name}' with cardinality '{reference.Cardinality}' is not supported; only ZeroOrMany or OneOrMany containment is supported.",
                     reference.Id,
                     "Reference",
                     reference.Name);

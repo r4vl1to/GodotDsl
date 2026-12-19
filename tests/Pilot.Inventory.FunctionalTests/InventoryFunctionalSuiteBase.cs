@@ -296,4 +296,74 @@ public abstract class InventoryFunctionalSuiteBase
         Assert.Equal(150, driver.GetCharacterGold(hero));
         Assert.Equal(150, driver.GetCharacterGold(ally));
     }
+
+    [Fact]
+    public void RemoveBackpackItem_DetachesWithoutDeleting_ClearsContainmentAndUnequipsEquipment()
+    {
+        var driver = CreateDriver();
+        var hero = driver.CreateCharacter("hero", "Ariadna", 10, 100, 100);
+        var ally = driver.CreateCharacter("ally", "Borin", 8, 100, 50);
+        var sword = driver.CreateEquipment("sword_1", "Espada", DriverItemRarity.Rare, 8, 50, DriverEquipmentSlot.MainHand, 12, 0);
+
+        driver.AddBackpackItem(hero, sword);
+        driver.EquipItem(hero, sword);
+        Assert.Single(driver.GetEquippedItems(hero));
+        Assert.Equal(12, driver.CalculateTotalAttack(hero));
+        Assert.Equal(8, driver.CalculateCarriedWeight(hero));
+
+        // Remove from backpack: item stays alive, detached, tag cleared, and automatically unequipped.
+        Assert.True(driver.RemoveBackpackItem(hero, sword));
+        Assert.True(driver.IsAlive(sword));
+        Assert.True(driver.IsItem(sword));
+        Assert.True(driver.IsEquipment(sword));
+        Assert.Null(driver.GetContainerOwner(sword));
+        Assert.False(driver.IsInBackpack(sword));
+        Assert.False(driver.IsInBank(sword));
+        Assert.Empty(driver.GetBackpackItems(hero));
+        Assert.Equal(0, driver.GetContainedItemCount(hero));
+        Assert.Equal(0, driver.CalculateCarriedWeight(hero));
+        Assert.Empty(driver.GetEquippedItems(hero));
+        Assert.Empty(driver.GetEquipmentHolders(sword));
+        Assert.Equal(0, driver.CalculateTotalAttack(hero));
+
+        // Removing again is a safe no-op returning false.
+        Assert.False(driver.RemoveBackpackItem(hero, sword));
+
+        // Detached item is still alive and can later be picked up by another character.
+        driver.AddBackpackItem(ally, sword);
+        Assert.Equal(ally, driver.GetContainerOwner(sword));
+        Assert.True(driver.IsInBackpack(sword));
+        Assert.True(driver.TryEquipItem(ally, sword));
+    }
+
+    [Fact]
+    public void RemoveBankItem_DetachesWithoutDeleting_AndRejectsWrongContainerOwnerOrType()
+    {
+        var driver = CreateDriver();
+        var hero = driver.CreateCharacter("hero", "Ariadna", 10, 100, 100);
+        var ally = driver.CreateCharacter("ally", "Borin", 8, 100, 50);
+        var guild = driver.CreateGuild("g1", "Guardia", 10);
+        var ingot = driver.CreateItem("ingot", "Lingote", DriverItemRarity.Uncommon, 25, 40);
+
+        driver.AddBankItem(hero, ingot);
+        Assert.Equal(25, driver.CalculateBankWeight(hero));
+
+        // Wrong container (backpack vs bank) and wrong owner return false without detaching.
+        Assert.False(driver.RemoveBackpackItem(hero, ingot));
+        Assert.False(driver.RemoveBankItem(ally, ingot));
+        Assert.True(driver.IsInBank(ingot));
+        Assert.Equal(hero, driver.GetContainerOwner(ingot));
+
+        // Wrong domain types throw ArgumentException.
+        Assert.Throws<ArgumentException>(() => driver.RemoveBankItem(guild, ingot));
+        Assert.Throws<ArgumentException>(() => driver.RemoveBankItem(hero, guild));
+
+        // Correct removal detaches cleanly without deleting.
+        Assert.True(driver.RemoveBankItem(hero, ingot));
+        Assert.True(driver.IsAlive(ingot));
+        Assert.Null(driver.GetContainerOwner(ingot));
+        Assert.False(driver.IsInBank(ingot));
+        Assert.Empty(driver.GetBankItems(hero));
+        Assert.Equal(0, driver.CalculateBankWeight(hero));
+    }
 }

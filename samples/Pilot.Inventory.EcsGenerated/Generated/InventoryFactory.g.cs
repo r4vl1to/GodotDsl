@@ -59,8 +59,12 @@ public static partial class InventoryFactory
     static partial void OnAfterSetCharacterGuild(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnBeforeAddCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
     static partial void OnAfterAddCharacterBackpackItems(global::Friflo.Engine.ECS.Entity previousOwner, global::Friflo.Engine.ECS.Entity newOwner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnBeforeRemoveCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterRemoveCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnBeforeAddCharacterBankItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
     static partial void OnAfterAddCharacterBankItems(global::Friflo.Engine.ECS.Entity previousOwner, global::Friflo.Engine.ECS.Entity newOwner, global::Friflo.Engine.ECS.Entity target);
+    static partial void OnBeforeRemoveCharacterBankItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
+    static partial void OnAfterRemoveCharacterBankItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnBeforeAddCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);
     static partial void OnAfterAddCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
     static partial void OnAfterRemoveCharacterEquippedItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);
@@ -239,6 +243,26 @@ public static partial class InventoryFactory
         OnAfterAddCharacterBackpackItems(previousOwner, owner, target);
     }
 
+    public static bool RemoveCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        if (target.Parent != owner || !target.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.BackpackItemTag>())
+        {
+            return false;
+        }
+        bool allow = true;
+        OnBeforeRemoveCharacterBackpackItems(owner, target, ref allow);
+        if (!allow)
+        {
+            throw new global::System.InvalidOperationException($"No se puede sacar la entidad {target.Id} de Character.BackpackItems en {owner.Id}: regla rechazada.");
+        }
+        owner.RemoveChild(target);
+        target.RemoveTag<global::Pilot.Inventory.EcsGenerated.Generated.BackpackItemTag>();
+        OnAfterRemoveCharacterBackpackItems(owner, target);
+        return true;
+    }
+
     public static global::System.Collections.Generic.List<global::Friflo.Engine.ECS.Entity> GetCharacterBackpackItems(global::Friflo.Engine.ECS.Entity owner)
     {
         RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
@@ -260,6 +284,26 @@ public static partial class InventoryFactory
         target.RemoveTag<global::Pilot.Inventory.EcsGenerated.Generated.BackpackItemTag>();
         target.AddTag<global::Pilot.Inventory.EcsGenerated.Generated.BankItemTag>();
         OnAfterAddCharacterBankItems(previousOwner, owner, target);
+    }
+
+    public static bool RemoveCharacterBankItems(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)
+    {
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.CharacterTag>(owner, nameof(owner), "Character");
+        RequireTag<global::Pilot.Inventory.EcsGenerated.Generated.ItemTag>(target, nameof(target), "Item");
+        if (target.Parent != owner || !target.Tags.Has<global::Pilot.Inventory.EcsGenerated.Generated.BankItemTag>())
+        {
+            return false;
+        }
+        bool allow = true;
+        OnBeforeRemoveCharacterBankItems(owner, target, ref allow);
+        if (!allow)
+        {
+            throw new global::System.InvalidOperationException($"No se puede sacar la entidad {target.Id} de Character.BankItems en {owner.Id}: regla rechazada.");
+        }
+        owner.RemoveChild(target);
+        target.RemoveTag<global::Pilot.Inventory.EcsGenerated.Generated.BankItemTag>();
+        OnAfterRemoveCharacterBankItems(owner, target);
+        return true;
     }
 
     public static global::System.Collections.Generic.List<global::Friflo.Engine.ECS.Entity> GetCharacterBankItems(global::Friflo.Engine.ECS.Entity owner)

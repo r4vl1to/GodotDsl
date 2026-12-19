@@ -47,6 +47,16 @@ internal sealed class GeneratedOopInventoryDriver : IInventoryDriver
             _context.GetRequired<Character>(character.Value, nameof(character), "Character"),
             _context.GetRequired<Item>(item.Value, nameof(item), "Item"));
 
+    public bool RemoveBackpackItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveCharacterBackpackItems(
+            _context.GetRequired<Character>(character.Value, nameof(character), "Character"),
+            _context.GetRequired<Item>(item.Value, nameof(item), "Item"));
+
+    public bool RemoveBankItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveCharacterBankItems(
+            _context.GetRequired<Character>(character.Value, nameof(character), "Character"),
+            _context.GetRequired<Item>(item.Value, nameof(item), "Item"));
+
     public int GetContainedItemCount(DomainId character)
     {
         var ch = _context.GetRequired<Character>(character.Value, nameof(character), "Character");

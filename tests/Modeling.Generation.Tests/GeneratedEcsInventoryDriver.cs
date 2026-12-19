@@ -44,6 +44,12 @@ internal sealed class GeneratedEcsInventoryDriver : IInventoryDriver
     public void AddBankItem(DomainId character, DomainId item) =>
         InventoryFactory.AddCharacterBankItems(GetEntity(character), GetEntity(item));
 
+    public bool RemoveBackpackItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveCharacterBackpackItems(GetEntity(character), GetEntity(item));
+
+    public bool RemoveBankItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveCharacterBankItems(GetEntity(character), GetEntity(item));
+
     public int GetContainedItemCount(DomainId character) => GetEntity(character).ChildEntities.Count;
 
     public IReadOnlyList<DomainId> GetBackpackItems(DomainId character) =>

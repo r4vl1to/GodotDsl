@@ -44,6 +44,12 @@ internal sealed class ManualFrifloInventoryDriver : IInventoryDriver
     public void AddBankItem(DomainId character, DomainId item) =>
         InventoryFactory.AddBankItem(GetEntity(character), GetEntity(item));
 
+    public bool RemoveBackpackItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveBackpackItem(GetEntity(character), GetEntity(item));
+
+    public bool RemoveBankItem(DomainId character, DomainId item) =>
+        InventoryFactory.RemoveBankItem(GetEntity(character), GetEntity(item));
+
     public int GetContainedItemCount(DomainId character) => GetEntity(character).ChildEntities.Count;
 
     public IReadOnlyList<DomainId> GetBackpackItems(DomainId character)

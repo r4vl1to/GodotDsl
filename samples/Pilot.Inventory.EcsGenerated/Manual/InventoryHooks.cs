@@ -33,6 +33,18 @@ public static partial class InventoryFactory
         UnequipFromHolders(target, keepOwner: null);
     }
 
+    static partial void OnAfterRemoveCharacterBackpackItems(Entity owner, Entity target)
+    {
+        // Sacar un equipo de la mochila lo desequipa: solo puede estar equipado si permanece en la mochila del portador.
+        UnequipFromHolders(target, keepOwner: null);
+    }
+
+    static partial void OnAfterRemoveCharacterBankItems(Entity owner, Entity target)
+    {
+        // Coherente con la regla del banco: sacar del contenedor garantiza que no quede equipado por nadie.
+        UnequipFromHolders(target, keepOwner: null);
+    }
+
     private static void UnequipFromHolders(Entity item, Entity? keepOwner)
     {
         if (!item.Tags.Has<EquipmentTag>())

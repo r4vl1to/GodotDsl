@@ -184,6 +184,10 @@ public static partial class InventoryFactory
     static partial void OnBeforeEquip(Entity character, Entity equipment, ref bool allow);
     static partial void OnAfterAddBackpackItem(Entity previousOwner, Entity newOwner, Entity item);
     static partial void OnAfterAddBankItem(Entity previousOwner, Entity newOwner, Entity item);
+    static partial void OnBeforeRemoveBackpackItem(Entity character, Entity item, ref bool allow);
+    static partial void OnAfterRemoveBackpackItem(Entity character, Entity item);
+    static partial void OnBeforeRemoveBankItem(Entity character, Entity item, ref bool allow);
+    static partial void OnAfterRemoveBankItem(Entity character, Entity item);
 
     private static void RequireTag<TTag>(Entity entity, string paramName, string expectedClass) where TTag : struct, ITag
     {
@@ -237,6 +241,54 @@ public static partial class InventoryFactory
         item.RemoveTag<BackpackItemTag>();
         item.AddTag<BankItemTag>();
         OnAfterAddBankItem(previousOwner, character, item);
+    }
+
+    /// <summary>Saca un ítem de la mochila sin borrarlo y limpia BackpackItemTag.</summary>
+    public static bool RemoveBackpackItem(Entity character, Entity item)
+    {
+        RequireTag<CharacterTag>(character, nameof(character), "Character");
+        RequireTag<ItemTag>(item, nameof(item), "Item");
+
+        if (item.Parent != character || !item.Tags.Has<BackpackItemTag>())
+        {
+            return false;
+        }
+
+        bool allow = true;
+        OnBeforeRemoveBackpackItem(character, item, ref allow);
+        if (!allow)
+        {
+            throw new InvalidOperationException($"No se puede sacar la entidad {item.Id} de la mochila de {character.Id}: regla rechazada.");
+        }
+
+        character.RemoveChild(item);
+        item.RemoveTag<BackpackItemTag>();
+        OnAfterRemoveBackpackItem(character, item);
+        return true;
+    }
+
+    /// <summary>Saca un ítem del banco sin borrarlo y limpia BankItemTag.</summary>
+    public static bool RemoveBankItem(Entity character, Entity item)
+    {
+        RequireTag<CharacterTag>(character, nameof(character), "Character");
+        RequireTag<ItemTag>(item, nameof(item), "Item");
+
+        if (item.Parent != character || !item.Tags.Has<BankItemTag>())
+        {
+            return false;
+        }
+
+        bool allow = true;
+        OnBeforeRemoveBankItem(character, item, ref allow);
+        if (!allow)
+        {
+            throw new InvalidOperationException($"No se puede sacar la entidad {item.Id} del banco de {character.Id}: regla rechazada.");
+        }
+
+        character.RemoveChild(item);
+        item.RemoveTag<BankItemTag>();
+        OnAfterRemoveBankItem(character, item);
+        return true;
     }
 
     public static void AddOwnedItem(Entity character, Entity item) => AddBackpackItem(character, item);

@@ -69,8 +69,12 @@ public static partial class InventoryFactory
     static partial void OnAfterSetCharacterGuild(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Guild target);
     static partial void OnBeforeAddCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
     static partial void OnAfterAddCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.InventoryObject? previousOwner, global::Pilot.Inventory.OopGenerated.Generated.Character newOwner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
+    static partial void OnBeforeRemoveCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
+    static partial void OnAfterRemoveCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
     static partial void OnBeforeAddCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
     static partial void OnAfterAddCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.InventoryObject? previousOwner, global::Pilot.Inventory.OopGenerated.Generated.Character newOwner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
+    static partial void OnBeforeRemoveCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target, ref bool allow);
+    static partial void OnAfterRemoveCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target);
     static partial void OnBeforeAddCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target, ref bool allow);
     static partial void OnAfterAddCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target);
     static partial void OnAfterRemoveCharacterEquippedItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Equipment target);
@@ -225,6 +229,28 @@ public static partial class InventoryFactory
         OnAfterAddCharacterBackpackItems(previousOwner, owner, target);
     }
 
+    public static bool RemoveCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        RequireAlive(owner, nameof(owner), "Character");
+        RequireAlive(target, nameof(target), "Item");
+        if (!global::System.Object.ReferenceEquals(target.ContainerOwner, owner) || !string.Equals(target.ContainmentTag, "BackpackItemTag", global::System.StringComparison.Ordinal) || !owner._backpackItems.Contains(target))
+        {
+            return false;
+        }
+        bool allow = true;
+        OnBeforeRemoveCharacterBackpackItems(owner, target, ref allow);
+        if (!allow)
+        {
+            throw new global::System.InvalidOperationException($"No se puede sacar el objeto {target.Id} de Character.BackpackItems en {owner.Id}: regla rechazada.");
+        }
+        owner._backpackItems.Remove(target);
+        target.ContainerOwner = null;
+        target.ContainmentTag = null;
+        target.RemoveFromCurrentContainer = null;
+        OnAfterRemoveCharacterBackpackItems(owner, target);
+        return true;
+    }
+
     public static global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Item> GetCharacterBackpackItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner)
     {
         RequireAlive(owner, nameof(owner), "Character");
@@ -248,6 +274,28 @@ public static partial class InventoryFactory
         target.ContainmentTag = "BankItemTag";
         target.RemoveFromCurrentContainer = () => owner._bankItems.Remove(target);
         OnAfterAddCharacterBankItems(previousOwner, owner, target);
+    }
+
+    public static bool RemoveCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner, global::Pilot.Inventory.OopGenerated.Generated.Item target)
+    {
+        RequireAlive(owner, nameof(owner), "Character");
+        RequireAlive(target, nameof(target), "Item");
+        if (!global::System.Object.ReferenceEquals(target.ContainerOwner, owner) || !string.Equals(target.ContainmentTag, "BankItemTag", global::System.StringComparison.Ordinal) || !owner._bankItems.Contains(target))
+        {
+            return false;
+        }
+        bool allow = true;
+        OnBeforeRemoveCharacterBankItems(owner, target, ref allow);
+        if (!allow)
+        {
+            throw new global::System.InvalidOperationException($"No se puede sacar el objeto {target.Id} de Character.BankItems en {owner.Id}: regla rechazada.");
+        }
+        owner._bankItems.Remove(target);
+        target.ContainerOwner = null;
+        target.ContainmentTag = null;
+        target.RemoveFromCurrentContainer = null;
+        OnAfterRemoveCharacterBankItems(owner, target);
+        return true;
     }
 
     public static global::System.Collections.Generic.List<global::Pilot.Inventory.OopGenerated.Generated.Item> GetCharacterBankItems(global::Pilot.Inventory.OopGenerated.Generated.Character owner)

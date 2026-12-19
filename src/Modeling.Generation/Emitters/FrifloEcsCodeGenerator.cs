@@ -409,6 +409,8 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
                 {
                     w.WriteLine($"static partial void OnBeforeAdd{cls.Name}{reference.Name}(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);");
                     w.WriteLine($"static partial void OnAfterAdd{cls.Name}{reference.Name}(global::Friflo.Engine.ECS.Entity previousOwner, global::Friflo.Engine.ECS.Entity newOwner, global::Friflo.Engine.ECS.Entity target);");
+                    w.WriteLine($"static partial void OnBeforeRemove{cls.Name}{reference.Name}(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target, ref bool allow);");
+                    w.WriteLine($"static partial void OnAfterRemove{cls.Name}{reference.Name}(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target);");
                 }
                 else if (reference.Cardinality is ReferenceCardinality.One or ReferenceCardinality.ZeroOrOne)
                 {
@@ -481,6 +483,30 @@ public sealed class FrifloEcsCodeGenerator : ICodeGenerator
         }
         w.WriteLine($"target.AddTag<{tagType}>();");
         w.WriteLine($"OnAfterAdd{methodSuffix}(previousOwner, owner, target);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static bool Remove{methodSuffix}(global::Friflo.Engine.ECS.Entity owner, global::Friflo.Engine.ECS.Entity target)");
+        EmitTagCheck(w, model, "owner", owner);
+        EmitTagCheck(w, model, "target", targetClass);
+        w.OpenBlock($"if (target.Parent != owner || !target.Tags.Has<{tagType}>())");
+        w.WriteLine("return false;");
+        w.CloseBlock();
+        if (reference.Cardinality == ReferenceCardinality.OneOrMany)
+        {
+            w.OpenBlock($"if (GetContainedByTag<{tagType}>(owner).Count <= 1)");
+            w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede sacar la entidad {{target.Id}} de {owner.Name}.{reference.Name} en {{owner.Id}}: la cardinalidad 1..* exige al menos un elemento.\");");
+            w.CloseBlock();
+        }
+        w.WriteLine("bool allow = true;");
+        w.WriteLine($"OnBeforeRemove{methodSuffix}(owner, target, ref allow);");
+        w.OpenBlock("if (!allow)");
+        w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede sacar la entidad {{target.Id}} de {owner.Name}.{reference.Name} en {{owner.Id}}: regla rechazada.\");");
+        w.CloseBlock();
+        w.WriteLine("owner.RemoveChild(target);");
+        w.WriteLine($"target.RemoveTag<{tagType}>();");
+        w.WriteLine($"OnAfterRemove{methodSuffix}(owner, target);");
+        w.WriteLine("return true;");
         w.CloseBlock();
         w.WriteLine();
 

@@ -732,6 +732,8 @@ public sealed class OopCodeGenerator : ICodeGenerator
                 {
                     w.WriteLine($"static partial void OnBeforeAdd{cls.Name}{reference.Name}({ownerType} owner, {targetType} target, ref bool allow);");
                     w.WriteLine($"static partial void OnAfterAdd{cls.Name}{reference.Name}({qualBase}? previousOwner, {ownerType} newOwner, {targetType} target);");
+                    w.WriteLine($"static partial void OnBeforeRemove{cls.Name}{reference.Name}({ownerType} owner, {targetType} target, ref bool allow);");
+                    w.WriteLine($"static partial void OnAfterRemove{cls.Name}{reference.Name}({ownerType} owner, {targetType} target);");
                 }
                 else if (reference.Cardinality is ReferenceCardinality.One or ReferenceCardinality.ZeroOrOne)
                 {
@@ -839,6 +841,32 @@ public sealed class OopCodeGenerator : ICodeGenerator
         w.WriteLine($"target.ContainmentTag = {Escape(reference.ContainmentTagName!)};");
         w.WriteLine($"target.RemoveFromCurrentContainer = () => owner.{fieldName}.Remove(target);");
         w.WriteLine($"OnAfterAdd{methodSuffix}(previousOwner, owner, target);");
+        w.CloseBlock();
+        w.WriteLine();
+
+        w.OpenBlock($"public static bool Remove{methodSuffix}({ownerType} owner, {targetType} target)");
+        w.WriteLine($"RequireAlive(owner, nameof(owner), {Escape(owner.Name)});");
+        w.WriteLine($"RequireAlive(target, nameof(target), {Escape(reference.TargetClassName)});");
+        w.OpenBlock($"if (!global::System.Object.ReferenceEquals(target.ContainerOwner, owner) || !string.Equals(target.ContainmentTag, {Escape(reference.ContainmentTagName!)}, global::System.StringComparison.Ordinal) || !owner.{fieldName}.Contains(target))");
+        w.WriteLine("return false;");
+        w.CloseBlock();
+        if (reference.Cardinality == ReferenceCardinality.OneOrMany)
+        {
+            w.OpenBlock($"if (owner.{fieldName}.Count <= 1)");
+            w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede sacar el objeto {{target.Id}} de {owner.Name}.{reference.Name} en {{owner.Id}}: la cardinalidad 1..* exige al menos un elemento.\");");
+            w.CloseBlock();
+        }
+        w.WriteLine("bool allow = true;");
+        w.WriteLine($"OnBeforeRemove{methodSuffix}(owner, target, ref allow);");
+        w.OpenBlock("if (!allow)");
+        w.WriteLine($"throw new global::System.InvalidOperationException($\"No se puede sacar el objeto {{target.Id}} de {owner.Name}.{reference.Name} en {{owner.Id}}: regla rechazada.\");");
+        w.CloseBlock();
+        w.WriteLine($"owner.{fieldName}.Remove(target);");
+        w.WriteLine("target.ContainerOwner = null;");
+        w.WriteLine("target.ContainmentTag = null;");
+        w.WriteLine("target.RemoveFromCurrentContainer = null;");
+        w.WriteLine($"OnAfterRemove{methodSuffix}(owner, target);");
+        w.WriteLine("return true;");
         w.CloseBlock();
         w.WriteLine();
 

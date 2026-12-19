@@ -57,6 +57,10 @@ public interface IInventoryDriver
 
     void AddBankItem(DomainId character, DomainId item);
 
+    bool RemoveBackpackItem(DomainId character, DomainId item);
+
+    bool RemoveBankItem(DomainId character, DomainId item);
+
     int GetContainedItemCount(DomainId character);
 
     IReadOnlyList<DomainId> GetBackpackItems(DomainId character);
