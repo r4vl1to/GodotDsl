@@ -1,3 +1,5 @@
+using Modeling.Edit.Shortcuts;
+
 namespace Modeling.Edit.Help;
 
 /// <summary>
@@ -48,6 +50,18 @@ public static class EditorCopy
 
     public const string TooltipHelp =
         "Abre la guía rápida con ejemplos sencillos de qué significa cada elemento del editor.";
+
+    public const string TooltipShortcuts =
+        "Abre el panel de atajos de teclado para verlos, cambiarlos o configurar la confirmación al borrar.";
+
+    public static string FormatTooltipWithShortcut(string baseTooltip, ShortcutManager shortcuts, EditorActionId action)
+    {
+        ArgumentNullException.ThrowIfNull(shortcuts);
+        var binding = shortcuts.GetBinding(action);
+        return binding is null
+            ? baseTooltip
+            : $"{baseTooltip} ({binding.ToDisplayString()})";
+    }
 
     // Generate preview message (Stage B -> Stage C bridge)
     public const string GeneratePreviewTitle = "Generar código desde el diagrama";
@@ -154,35 +168,62 @@ public static class EditorCopy
 
     public const string NodeEmptyReferencesHint = "(Sin enlaces — pulsa + Referencia en el panel derecho)";
 
-    // Integrated Help Guide (plain Spanish, zero technical jargon)
+    // Integrated Help Guide (plain Spanish, zero technical jargon, reflects active shortcuts)
     public const string HelpDialogTitle = "Guía rápida del editor";
 
-    public const string HelpGuideText =
-        "Cómo funciona este editor (con un mini ejemplo)\n" +
-        "Imagina un juego de rol sencillo: tienes un Personaje, varios Objetos en su mochila y un Gremio.\n\n" +
-        "• Clase (cada caja del diagrama):\n" +
-        "  Es la ficha de un tipo de elemento de tu juego. Por ejemplo: Personaje, Objeto o Misión.\n" +
-        "  Para crear una nueva, pulsa «+ Nueva clase» arriba y luego haz clic en la caja.\n\n" +
-        "• Dato / Atributo (las líneas dentro de una caja):\n" +
-        "  Es la información que guarda cada ficha. Por ejemplo, Personaje tiene los datos Nombre (texto) y Nivel (número).\n" +
-        "  Para añadir uno, selecciona la clase y pulsa «+ Atributo» en el panel derecho.\n\n" +
-        "• Enlace / Referencia (flechas verdes o naranjas):\n" +
-        "  Conecta una clase con otra. Por ejemplo, un Personaje tiene un enlace «Gremio» (0..1: puede pertenecer a uno o ninguno) y «Mochila» (0..*: puede llevar varios objetos).\n" +
-        "  Para añadir uno, selecciona la clase y pulsa «+ Referencia».\n\n" +
-        "• Herencia (flecha azul):\n" +
-        "  Hace que una clase aproveche todos los datos de otra más general sin repetirlos.\n" +
-        "  Ejemplo: Equipamiento hereda de Objeto, así que automáticamente tiene peso y valor, y solo añade sus propios datos (como ataque o defensa).\n\n" +
-        "• Contención (flecha naranja):\n" +
-        "  Es un enlace que significa «pertenece a». Si borras la clase dueña, también se borran los elementos que contiene.\n" +
-        "  Ejemplo: si borras un Personaje, desaparecen los Objetos guardados dentro de su mochila, pero no se borra el Gremio al que pertenecía.\n\n" +
-        "• Marcadora (flecha violeta):\n" +
-        "  Es una etiqueta de sí o no que se puede poner o quitar a ciertas clases.\n" +
-        "  Ejemplo: la etiqueta «Ligado a misión» en un Personaje.\n\n" +
-        "• Qué significa «*» y «Guardar»:\n" +
-        "  Si ves un asterisco (*) en el botón Guardar o junto al nombre del modelo, significa que tienes cambios sin guardar.\n" +
-        "  Al pulsar «Guardar», se guardan tu diagrama y la posición de todas las cajas, y además se crea automáticamente una copia de seguridad de la versión anterior.\n\n" +
-        "• Qué hace «Generar»:\n" +
-        "  Revisa si hay errores en tu diseño y crea automáticamente el código del juego a partir de lo que has dibujado, sin borrar tus reglas escritas a mano.";
+    public static string HelpGuideText => BuildHelpGuideText(new ShortcutManager());
+
+    public static string BuildHelpGuideText(ShortcutManager shortcuts)
+    {
+        ArgumentNullException.ThrowIfNull(shortcuts);
+
+        string kDelete = shortcuts.GetDisplayText(EditorActionId.DeleteSelected);
+        string kUndo = shortcuts.GetDisplayText(EditorActionId.Undo);
+        string kRedo = shortcuts.GetDisplayText(EditorActionId.Redo);
+        string kSave = shortcuts.GetDisplayText(EditorActionId.Save);
+        string kNewClass = shortcuts.GetDisplayText(EditorActionId.AddClass);
+        string kOpen = shortcuts.GetDisplayText(EditorActionId.OpenModel);
+        string kValidate = shortcuts.GetDisplayText(EditorActionId.Validate);
+        string kGenerate = shortcuts.GetDisplayText(EditorActionId.Generate);
+        string kLayout = shortcuts.GetDisplayText(EditorActionId.AutoLayout);
+        string kHelp = shortcuts.GetDisplayText(EditorActionId.OpenHelp);
+        string kShortcuts = shortcuts.GetDisplayText(EditorActionId.OpenShortcuts);
+
+        return
+            "Cómo funciona este editor (con un mini ejemplo)\n" +
+            "Imagina un juego de rol sencillo: tienes un Personaje, varios Objetos en su mochila y un Gremio.\n\n" +
+            "• Clase (cada caja del diagrama):\n" +
+            "  Es la ficha de un tipo de elemento de tu juego. Por ejemplo: Personaje, Objeto o Misión.\n" +
+            $"  Para crear una nueva, pulsa «+ Nueva clase» ({kNewClass}) arriba y luego haz clic en la caja.\n\n" +
+            "• Dato / Atributo (las líneas dentro de una caja):\n" +
+            "  Es la información que guarda cada ficha. Por ejemplo, Personaje tiene los datos Nombre (texto) y Nivel (número).\n" +
+            "  Para añadir uno, selecciona la clase y pulsa «+ Atributo» en el panel derecho.\n\n" +
+            "• Enlace / Referencia (flechas verdes o naranjas):\n" +
+            "  Conecta una clase con otra. Por ejemplo, un Personaje tiene un enlace «Gremio» (0..1: puede pertenecer a uno o ninguno) y «Mochila» (0..*: puede llevar varios objetos).\n" +
+            "  Para añadir uno, selecciona la clase y pulsa «+ Referencia».\n\n" +
+            "• Herencia (flecha azul):\n" +
+            "  Hace que una clase aproveche todos los datos de otra más general sin repetirlos.\n" +
+            "  Ejemplo: Equipamiento hereda de Objeto, así que automáticamente tiene peso y valor, y solo añade sus propios datos (como ataque o defensa).\n\n" +
+            "• Contención (flecha naranja):\n" +
+            "  Es un enlace que significa «pertenece a». Si borras la clase dueña, también se borran los elementos que contiene.\n" +
+            "  Ejemplo: si borras un Personaje, desaparecen los Objetos guardados dentro de su mochila, pero no se borra el Gremio al que pertenecía.\n\n" +
+            "• Marcadora (flecha violeta):\n" +
+            "  Es una etiqueta de sí o no que se puede poner o quitar a ciertas clases.\n" +
+            "  Ejemplo: la etiqueta «Ligado a misión» en un Personaje.\n\n" +
+            "• Qué significa «*» y «Guardar»:\n" +
+            "  Si ves un asterisco (*) en el botón Guardar o junto al nombre del modelo, significa que tienes cambios sin guardar.\n" +
+            $"  Al pulsar «Guardar» ({kSave}), se guardan tu diagrama y la posición de todas las cajas, y además se crea automáticamente una copia de seguridad de la versión anterior.\n\n" +
+            "• Qué hace «Generar»:\n" +
+            $"  Al pulsar «Generar» ({kGenerate}), revisa si hay errores en tu diseño y crea automáticamente el código del juego en la carpeta elegida, sin borrar tus reglas escritas a mano.\n\n" +
+            "• Atajos de teclado vigentes y cómo cambiarlos:\n" +
+            $"  - Borrar clase, dato o enlace seleccionado: {kDelete}  (no actúa mientras escribes en un cuadro de texto)\n" +
+            $"  - Deshacer / Rehacer: {kUndo}  /  {kRedo}\n" +
+            $"  - Guardar / Abrir: {kSave}  /  {kOpen}\n" +
+            $"  - Nueva clase / Reorganizar: {kNewClass}  /  {kLayout}\n" +
+            $"  - Validar / Generar: {kValidate}  /  {kGenerate}\n" +
+            $"  - Guía rápida / Atajos de teclado: {kHelp}  /  {kShortcuts}\n" +
+            $"  Para cambiar cualquier atajo, pulsa el botón «Atajos» en la barra superior (o {kShortcuts}), haz clic sobre el atajo que quieras modificar y pulsa la nueva combinación de teclas (o Esc para cancelar). Si la combinación ya está ocupada, podrás elegir entre intercambiarlos, reasignarlo o cancelar. En ese mismo panel puedes activar o desactivar la confirmación al borrar y restaurar los valores por defecto.";
+    }
 
     // Plain-Spanish rename/delete warnings (1-2 sentences, what happens + what to do, no internal paths)
     public static string BuildRenameWarning(string elementLabel, string oldName, string newName) =>

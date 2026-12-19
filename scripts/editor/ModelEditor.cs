@@ -10,6 +10,7 @@ using Modeling.Edit.Generation;
 using Modeling.Edit.Help;
 using Modeling.Edit.Layout;
 using Modeling.Edit.Preferences;
+using Modeling.Edit.Shortcuts;
 using Modeling.Edit.Validation;
 using Modeling.Generation.Config;
 
@@ -45,6 +46,7 @@ public partial class ModelEditor : Control
 
 	private readonly ModelEditingService _editingService = new();
 	private readonly EditorGenerationService _generationService = new();
+	private readonly ShortcutManager _shortcuts = new();
 	private readonly Dictionary<StringName, string> _classIdByNodeName = new();
 	private readonly Dictionary<string, StringName> _nodeNamesByClassId = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, GraphNode> _graphNodesByClassId = new(StringComparer.Ordinal);
@@ -61,6 +63,7 @@ public partial class ModelEditor : Control
 	private Button _generateButton = null!;
 	private Button _destinationButton = null!;
 	private Label _pathLabel = null!;
+	private Button _shortcutsButton = null!;
 	private Button _helpButton = null!;
 	private HFlowContainer _legendBar = null!;
 
@@ -89,6 +92,8 @@ public partial class ModelEditor : Control
 	private ConfirmationDialog _confirmDeleteDialog = null!;
 	private AcceptDialog _helpDialog = null!;
 	private Label _helpLabel = null!;
+	private AcceptDialog _shortcutsDialog = null!;
+	private ConfirmationDialog _shortcutConflictDialog = null!;
 
 	private ConfirmationDialog _generateConfigDialog = null!;
 	private Control _existingConfigRow = null!;
@@ -102,6 +107,7 @@ public partial class ModelEditor : Control
 
 	private ClassInspectorView _inspector = null!;
 	private GenerationPanelView _generationPanel = null!;
+	private ShortcutsDialogView _shortcutsDialogView = null!;
 	private EditorPreferences _preferences = new();
 	private string _preferencesPath = string.Empty;
 
@@ -130,6 +136,7 @@ public partial class ModelEditor : Control
 		_generateButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/GenerateButton");
 		_destinationButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/DestinationButton");
 		_pathLabel = GetNode<Label>("RootLayout/TopBarPanel/TopBarColumn/TopBar/PathLabel");
+		_shortcutsButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/ShortcutsButton");
 		_helpButton = GetNode<Button>("RootLayout/TopBarPanel/TopBarColumn/TopBar/HelpButton");
 		_legendBar = GetNode<HFlowContainer>("RootLayout/TopBarPanel/TopBarColumn/LegendBar");
 
@@ -158,6 +165,12 @@ public partial class ModelEditor : Control
 		_confirmDeleteDialog = GetNode<ConfirmationDialog>("ConfirmDeleteDialog");
 		_helpDialog = GetNode<AcceptDialog>("HelpDialog");
 		_helpLabel = GetNode<Label>("HelpDialog/HelpScroll/HelpLabel");
+		_shortcutsDialog = GetNode<AcceptDialog>("ShortcutsDialog");
+		var shortcutsFeedbackLabel = GetNode<Label>("ShortcutsDialog/ShortcutsVBox/FeedbackLabel");
+		var shortcutsList = GetNode<VBoxContainer>("ShortcutsDialog/ShortcutsVBox/ShortcutsScroll/ShortcutsList");
+		var confirmDeleteCheckBox = GetNode<CheckBox>("ShortcutsDialog/ShortcutsVBox/ConfirmDeleteCheckBox");
+		var resetDefaultsButton = GetNode<Button>("ShortcutsDialog/ShortcutsVBox/FooterRow/ResetDefaultsButton");
+		_shortcutConflictDialog = GetNode<ConfirmationDialog>("ShortcutConflictDialog");
 
 		_generateConfigDialog = GetNode<ConfirmationDialog>("GenerateConfigDialog");
 		_existingConfigRow = GetNode<Control>("GenerateConfigDialog/ConfigScroll/ConfigVBox/ExistingRow");
@@ -175,12 +188,15 @@ public partial class ModelEditor : Control
 
 		_preferencesPath = Path.Combine(OS.GetUserDataDir(), "editor_preferences.json");
 		_preferences = EditorPreferencesStore.LoadOrDefault(_preferencesPath);
+		_shortcuts.LoadFromPreferences(_preferences.Shortcuts);
 
 		_inspector = new ClassInspectorView(
 			_inspectorContent,
 			_editingService,
+			_shortcuts,
 			SetStatus,
-			RequestDeleteConfirmation);
+			RequestDeleteConfirmation,
+			OnInspectorSelectedMemberChanged);
 
 		_generationPanel = new GenerationPanelView(
 			_validationSummaryLabel,
@@ -189,6 +205,18 @@ public partial class ModelEditor : Control
 			_diagnosticsList,
 			NavigateToDiagnostic,
 			OpenFolderInFileManager);
+
+		_shortcutsDialogView = new ShortcutsDialogView(
+			_shortcutsDialog,
+			shortcutsList,
+			shortcutsFeedbackLabel,
+			confirmDeleteCheckBox,
+			resetDefaultsButton,
+			_shortcutConflictDialog,
+			_shortcuts,
+			() => _preferences.ConfirmBeforeDelete,
+			value => _preferences.ConfirmBeforeDelete = value,
+			OnShortcutsOrPreferencesChanged);
 
 		ConfigureCopyAndTooltips();
 		PopulateLegend();
@@ -205,6 +233,7 @@ public partial class ModelEditor : Control
 		_validateButton.Pressed += OnValidateButtonPressed;
 		_generateButton.Pressed += OnGenerateButtonPressed;
 		_destinationButton.Pressed += OnDestinationButtonPressed;
+		_shortcutsButton.Pressed += OnShortcutsButtonPressed;
 		_helpButton.Pressed += OnHelpButtonPressed;
 
 		_welcomeNewButton.Pressed += OnNewModelButtonPressed;
@@ -241,9 +270,9 @@ public partial class ModelEditor : Control
 		_editingService.DirtyStateChanged -= OnDirtyStateChanged;
 	}
 
-	public override void _ShortcutInput(InputEvent @event)
+	public override void _Input(InputEvent @event)
 	{
-		if (!_editingService.IsLoaded || IsAnyModalDialogVisible())
+		if (IsAnyModalDialogVisible())
 		{
 			return;
 		}
@@ -253,33 +282,111 @@ public partial class ModelEditor : Control
 			return;
 		}
 
-		bool ctrlOrMeta = keyEvent.CtrlPressed || keyEvent.MetaPressed;
-		if (!ctrlOrMeta)
+		// Never trigger editor shortcuts while typing inside a text field.
+		if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit)
 		{
 			return;
 		}
 
-		// Let LineEdit handle its own text undo/redo while focused.
-		if (GetViewport().GuiGetFocusOwner() is LineEdit)
+		if (!ShortcutsDialogView.TryMapKeyEvent(keyEvent, out var binding) || binding is null)
 		{
 			return;
 		}
 
-		if (keyEvent.Keycode == Key.Z && keyEvent.ShiftPressed)
+		if (!_shortcuts.TryResolveAction(binding, out var action))
 		{
-			OnRedoButtonPressed();
+			return;
+		}
+
+		if (ExecuteShortcutAction(action))
+		{
 			GetViewport().SetInputAsHandled();
 		}
-		else if (keyEvent.Keycode == Key.Z)
+	}
+
+	private bool ExecuteShortcutAction(EditorActionId action)
+	{
+		switch (action)
 		{
-			OnUndoButtonPressed();
-			GetViewport().SetInputAsHandled();
+			case EditorActionId.NewModel:
+				OnNewModelButtonPressed();
+				return true;
+			case EditorActionId.OpenModel:
+				OnOpenButtonPressed();
+				return true;
+			case EditorActionId.OpenHelp:
+				OnHelpButtonPressed();
+				return true;
+			case EditorActionId.OpenShortcuts:
+				OnShortcutsButtonPressed();
+				return true;
 		}
-		else if (keyEvent.Keycode == Key.Y)
+
+		if (!_editingService.IsLoaded)
 		{
-			OnRedoButtonPressed();
-			GetViewport().SetInputAsHandled();
+			return false;
 		}
+
+		switch (action)
+		{
+			case EditorActionId.DeleteSelected:
+				return TriggerDeleteSelected();
+			case EditorActionId.Undo:
+				OnUndoButtonPressed();
+				return true;
+			case EditorActionId.Redo:
+				OnRedoButtonPressed();
+				return true;
+			case EditorActionId.Save:
+				OnSaveButtonPressed();
+				return true;
+			case EditorActionId.AddClass:
+				OnAddClassButtonPressed();
+				return true;
+			case EditorActionId.Validate:
+				OnValidateButtonPressed();
+				return true;
+			case EditorActionId.Generate:
+				OnGenerateButtonPressed();
+				return true;
+			case EditorActionId.AutoLayout:
+				OnAutoLayoutButtonPressed();
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	private bool TriggerDeleteSelected()
+	{
+		if (string.IsNullOrWhiteSpace(_selectedClassId))
+		{
+			return false;
+		}
+
+		var cls = _editingService.GetClass(_selectedClassId);
+		if (cls is null)
+		{
+			return false;
+		}
+
+		if (!string.IsNullOrWhiteSpace(_highlightedMemberId))
+		{
+			if (cls.Attributes.Any(a => string.Equals(a.Id, _highlightedMemberId, StringComparison.Ordinal)))
+			{
+				_inspector.RequestDeleteAttribute(cls.Id, _highlightedMemberId);
+				return true;
+			}
+
+			if (cls.References.Any(r => string.Equals(r.Id, _highlightedMemberId, StringComparison.Ordinal)))
+			{
+				_inspector.RequestDeleteReference(cls.Id, _highlightedMemberId);
+				return true;
+			}
+		}
+
+		_inspector.RequestDeleteClass(cls.Id);
+		return true;
 	}
 
 	private bool IsAnyModalDialogVisible() =>
@@ -288,7 +395,9 @@ public partial class ModelEditor : Control
 		_outputDirDialog.Visible ||
 		_confirmDeleteDialog.Visible ||
 		_helpDialog.Visible ||
-		_generateConfigDialog.Visible;
+		_generateConfigDialog.Visible ||
+		_shortcutsDialog.Visible ||
+		_shortcutConflictDialog.Visible;
 
 	private void OnUndoButtonPressed()
 	{
@@ -370,24 +479,12 @@ public partial class ModelEditor : Control
 
 	private void ConfigureCopyAndTooltips()
 	{
-		_newModelButton.TooltipText = EditorCopy.TooltipNewModel;
-		_openButton.TooltipText = EditorCopy.TooltipOpenModel;
-		_addClassButton.TooltipText = EditorCopy.TooltipAddClass;
-		_saveButton.TooltipText = EditorCopy.TooltipSave;
-		_autoLayoutButton.TooltipText = EditorCopy.TooltipAutoLayout;
-		_validateButton.TooltipText = EditorCopy.TooltipValidate;
-		_generateButton.TooltipText = EditorCopy.TooltipGenerate;
-		_destinationButton.TooltipText = EditorCopy.TooltipDestination;
-		_helpButton.TooltipText = EditorCopy.TooltipHelp;
-
 		_welcomeTitle.Text = EditorCopy.WelcomeTitle;
 		_welcomeSubtitle.Text = EditorCopy.WelcomeSubtitle;
 		_welcomeSubtitle.AddThemeColorOverride("font_color", AttributeTextColor);
 		_welcomeHint.Text = EditorCopy.WelcomeHint;
 		_welcomeHint.AddThemeColorOverride("font_color", MutedTextColor);
 
-		_welcomeNewButton.TooltipText = EditorCopy.TooltipNewModel;
-		_welcomeOpenButton.TooltipText = EditorCopy.TooltipOpenModel;
 		_welcomeSampleButton.TooltipText =
 			"Abre el modelo de ejemplo de Inventario (Personaje, Objeto, Equipamiento y Gremio) para explorar cómo funciona.";
 
@@ -398,12 +495,30 @@ public partial class ModelEditor : Control
 		_emptyCanvasLabel.AddThemeColorOverride("font_color", MutedTextColor);
 
 		_helpDialog.Title = EditorCopy.HelpDialogTitle;
-		_helpLabel.Text = EditorCopy.HelpGuideText;
+		RefreshShortcutCopyAndTooltips();
 
 		_targetOption.Clear();
 		_targetOption.AddItem(EditorGenerationService.FormatTargetFriendlyName(GenerationTarget.MinimalOop));
 		_targetOption.AddItem(EditorGenerationService.FormatTargetFriendlyName(GenerationTarget.FrifloEcs));
 		_targetDescLabel.AddThemeColorOverride("font_color", MutedTextColor);
+	}
+
+	private void RefreshShortcutCopyAndTooltips()
+	{
+		_newModelButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipNewModel, _shortcuts, EditorActionId.NewModel);
+		_openButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipOpenModel, _shortcuts, EditorActionId.OpenModel);
+		_addClassButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipAddClass, _shortcuts, EditorActionId.AddClass);
+		_saveButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipSave, _shortcuts, EditorActionId.Save);
+		_autoLayoutButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipAutoLayout, _shortcuts, EditorActionId.AutoLayout);
+		_validateButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipValidate, _shortcuts, EditorActionId.Validate);
+		_destinationButton.TooltipText = EditorCopy.TooltipDestination;
+		_shortcutsButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipShortcuts, _shortcuts, EditorActionId.OpenShortcuts);
+		_helpButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipHelp, _shortcuts, EditorActionId.OpenHelp);
+
+		_welcomeNewButton.TooltipText = _newModelButton.TooltipText;
+		_welcomeOpenButton.TooltipText = _openButton.TooltipText;
+
+		_helpLabel.Text = EditorCopy.BuildHelpGuideText(_shortcuts);
 	}
 
 	private void PopulateLegend()
@@ -1016,8 +1131,28 @@ public partial class ModelEditor : Control
 		}
 	}
 
+	private void OnShortcutsButtonPressed()
+	{
+		_shortcutsDialogView.Open();
+	}
+
+	private void OnShortcutsOrPreferencesChanged()
+	{
+		_preferences.Shortcuts = _shortcuts.ExportToPreferences();
+		SavePreferencesSafe();
+		RefreshShortcutCopyAndTooltips();
+		UpdateHeaderState();
+		_inspector.Render(_selectedClassId, _highlightedMemberId);
+	}
+
+	private void OnInspectorSelectedMemberChanged(string? memberId)
+	{
+		_highlightedMemberId = memberId;
+	}
+
 	private void OnHelpButtonPressed()
 	{
+		_helpLabel.Text = EditorCopy.BuildHelpGuideText(_shortcuts);
 		_helpDialog.PopupCenteredClamped(new Vector2I(660, 520), 0.85f);
 	}
 
@@ -1028,6 +1163,12 @@ public partial class ModelEditor : Control
 
 	private void RequestDeleteConfirmation(string message, Action onConfirmed)
 	{
+		if (!_preferences.ConfirmBeforeDelete)
+		{
+			onConfirmed();
+			return;
+		}
+
 		_pendingDeleteAction = onConfirmed;
 		_confirmDeleteDialog.DialogText = message;
 		_confirmDeleteDialog.PopupCenteredClamped(new Vector2I(500, 240), 0.85f);
@@ -1049,6 +1190,7 @@ public partial class ModelEditor : Control
 
 		if (_classIdByNodeName.TryGetValue(node.Name, out var classId))
 		{
+			GetViewport().GuiReleaseFocus();
 			_selectedClassId = classId;
 			_highlightedMemberId = null;
 			ApplySelectionHighlight();
@@ -1081,10 +1223,20 @@ public partial class ModelEditor : Control
 			return;
 		}
 
-		if (_selectedClassId is not null && _editingService.GetClass(_selectedClassId) is null)
+		if (_selectedClassId is not null)
 		{
-			_selectedClassId = null;
-			_highlightedMemberId = null;
+			var selectedClass = _editingService.GetClass(_selectedClassId);
+			if (selectedClass is null)
+			{
+				_selectedClassId = null;
+				_highlightedMemberId = null;
+			}
+			else if (_highlightedMemberId is not null &&
+				!selectedClass.Attributes.Any(a => string.Equals(a.Id, _highlightedMemberId, StringComparison.Ordinal)) &&
+				!selectedClass.References.Any(r => string.Equals(r.Id, _highlightedMemberId, StringComparison.Ordinal)))
+			{
+				_highlightedMemberId = null;
+			}
 		}
 
 		RenderDiagram();
@@ -1117,12 +1269,18 @@ public partial class ModelEditor : Control
 		_generateButton.Disabled = !loaded;
 		_destinationButton.Disabled = !loaded;
 
-		_undoButton.TooltipText = _editingService.CanUndo
-			? $"Deshacer: {_editingService.NextUndoDescription} (Ctrl+Z)"
-			: "No hay cambios para deshacer (Ctrl+Z)";
-		_redoButton.TooltipText = _editingService.CanRedo
-			? $"Rehacer: {_editingService.NextRedoDescription} (Ctrl+Y / Ctrl+Shift+Z)"
-			: "No hay cambios para rehacer (Ctrl+Y / Ctrl+Shift+Z)";
+		_undoButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+			_editingService.CanUndo
+				? $"Deshacer: {_editingService.NextUndoDescription}"
+				: "No hay cambios para deshacer",
+			_shortcuts,
+			EditorActionId.Undo);
+		_redoButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+			_editingService.CanRedo
+				? $"Rehacer: {_editingService.NextRedoDescription}"
+				: "No hay cambios para rehacer",
+			_shortcuts,
+			EditorActionId.Redo);
 
 		string dirtySuffix = _editingService.IsDirty ? " *" : string.Empty;
 		_saveButton.Text = _editingService.IsDirty ? "Guardar *" : "Guardar";
@@ -1130,7 +1288,7 @@ public partial class ModelEditor : Control
 		if (!loaded)
 		{
 			_destinationButton.Text = "Destino…";
-			_generateButton.TooltipText = EditorCopy.TooltipGenerate;
+			_generateButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipGenerate, _shortcuts, EditorActionId.Generate);
 			_destinationButton.TooltipText = EditorCopy.TooltipDestination;
 		}
 		else if (_activeGenConfig is not null)
@@ -1140,14 +1298,16 @@ public partial class ModelEditor : Control
 			_destinationButton.Text = $"Destino: {(string.IsNullOrWhiteSpace(folderName) ? "carpeta" : folderName)}";
 			string targetName = EditorGenerationService.FormatTargetFriendlyName(_activeGenConfig.GenModel.Target);
 			string fullInfo = $"Validará el modelo y escribirá código ({targetName}) en:\n{_activeGenConfig.ResolvedOutputDirectory}";
-			_generateButton.TooltipText = fullInfo;
+			_generateButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(fullInfo, _shortcuts, EditorActionId.Generate);
 			_destinationButton.TooltipText = $"Cambiar carpeta o tipo de código.\nDestino actual ({targetName}):\n{_activeGenConfig.ResolvedOutputDirectory}";
 		}
 		else
 		{
 			_destinationButton.Text = "Elegir destino…";
-			_generateButton.TooltipText =
-				"Aún no has elegido carpeta de salida. Al pulsar Generar, te preguntará una sola vez en qué carpeta escribir el código y qué tipo prefieres.";
+			_generateButton.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+				"Aún no has elegido carpeta de salida. Al pulsar Generar, te preguntará una sola vez en qué carpeta escribir el código y qué tipo prefieres.",
+				_shortcuts,
+				EditorActionId.Generate);
 			_destinationButton.TooltipText = EditorCopy.TooltipDestination;
 		}
 

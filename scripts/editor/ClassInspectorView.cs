@@ -7,6 +7,7 @@ using Modeling.Core.Model;
 using Modeling.Edit;
 using Modeling.Edit.Editing;
 using Modeling.Edit.Help;
+using Modeling.Edit.Shortcuts;
 
 namespace Game.Editor;
 
@@ -24,21 +25,100 @@ public sealed class ClassInspectorView
 
     private readonly VBoxContainer _container;
     private readonly ModelEditingService _service;
+    private readonly ShortcutManager _shortcuts;
     private readonly Action<string, bool> _reportStatus;
     private readonly Action<string, Action> _requestDeleteConfirmation;
+    private readonly Action<string?> _onSelectedMemberChanged;
+    private readonly Dictionary<string, PanelContainer> _memberCardsById = new(StringComparer.Ordinal);
     private string? _currentClassId;
     private string? _highlightedMemberId;
 
     public ClassInspectorView(
         VBoxContainer container,
         ModelEditingService service,
+        ShortcutManager shortcuts,
         Action<string, bool> reportStatus,
-        Action<string, Action> requestDeleteConfirmation)
+        Action<string, Action> requestDeleteConfirmation,
+        Action<string?> onSelectedMemberChanged)
     {
         _container = container;
         _service = service;
+        _shortcuts = shortcuts;
         _reportStatus = reportStatus;
         _requestDeleteConfirmation = requestDeleteConfirmation;
+        _onSelectedMemberChanged = onSelectedMemberChanged;
+    }
+
+    public void RequestDeleteClass(string classId)
+    {
+        if (!_service.IsLoaded || _service.GetClass(classId) is null)
+        {
+            return;
+        }
+
+        var impact = _service.GetDeleteClassImpact(classId);
+        string details = BuildDeleteClassMessage(impact);
+        _requestDeleteConfirmation(details, () =>
+        {
+            TryExecute(() =>
+            {
+                var result = _service.DeleteClass(classId);
+                _reportStatus(
+                    result.ManualCodeWarning ?? $"Clase '{impact.ElementName}' borrada.",
+                    !string.IsNullOrEmpty(result.ManualCodeWarning));
+            });
+        });
+    }
+
+    public void RequestDeleteAttribute(string classId, string attributeId)
+    {
+        var cls = _service.GetClass(classId);
+        var attr = cls?.Attributes.FirstOrDefault(a => string.Equals(a.Id, attributeId, StringComparison.Ordinal));
+        if (cls is null || attr is null)
+        {
+            return;
+        }
+
+        string msg =
+            $"¿Quieres borrar el dato '{attr.Name}' de '{cls.Name}'? Desaparecerá de esta clase.\n\n" +
+            "Si alguna regla escrita a mano usa este dato, al generar verás dónde actualizarla.";
+        _requestDeleteConfirmation(msg, () =>
+        {
+            TryExecute(() =>
+            {
+                var result = _service.DeleteAttribute(cls.Id, attr.Id);
+                _reportStatus(
+                    result.ManualCodeWarning ?? $"Dato '{attr.Name}' borrado.",
+                    !string.IsNullOrEmpty(result.ManualCodeWarning));
+            });
+        });
+    }
+
+    public void RequestDeleteReference(string classId, string referenceId)
+    {
+        var cls = _service.GetClass(classId);
+        var reference = cls?.References.FirstOrDefault(r => string.Equals(r.Id, referenceId, StringComparison.Ordinal));
+        if (cls is null || reference is null)
+        {
+            return;
+        }
+
+        string extra = string.IsNullOrWhiteSpace(reference.OppositeReferenceId)
+            ? string.Empty
+            : " También se limpiará su enlace inverso.";
+        string msg =
+            $"¿Quieres borrar el enlace '{reference.Name}' de '{cls.Name}'? Se eliminará esta conexión.{extra}\n\n" +
+            "Si alguna regla escrita a mano usa este enlace, al generar verás dónde actualizarla.";
+        _requestDeleteConfirmation(msg, () =>
+        {
+            TryExecute(() =>
+            {
+                var result = _service.DeleteReference(cls.Id, reference.Id);
+                _reportStatus(
+                    result.ManualCodeWarning ?? $"Enlace '{reference.Name}' borrado.",
+                    !string.IsNullOrEmpty(result.ManualCodeWarning));
+            });
+        });
     }
 
     public void Render(string? selectedClassId, string? highlightedMemberId = null)
@@ -90,7 +170,18 @@ public sealed class ClassInspectorView
 
     private void BuildClassSection(ClassDefinition cls)
     {
-        AddSectionHeader("Clase seleccionada");
+        var headerLabel = CreateSectionLabel("Clase seleccionada");
+        headerLabel.MouseFilter = Control.MouseFilterEnum.Stop;
+        headerLabel.TooltipText = "Haz clic aquí (o en la caja del diagrama) para volver a seleccionar la clase completa.";
+        headerLabel.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            {
+                headerLabel.GetViewport()?.GuiReleaseFocus();
+                SelectMemberInPlace(null);
+            }
+        };
+        _container.AddChild(headerLabel);
 
         // Name row
         var nameRow = new HBoxContainer();
@@ -190,24 +281,13 @@ public sealed class ClassInspectorView
             _container.AddChild(abstractCheck);
         }
 
-        // Delete class button (always with confirmation)
+        // Delete class button (respects user confirmation preference)
         var deleteBtn = CreateDangerButton("Borrar clase…");
-        deleteBtn.TooltipText = EditorCopy.TooltipClassDelete;
-        deleteBtn.Pressed += () =>
-        {
-            var impact = _service.GetDeleteClassImpact(cls.Id);
-            string details = BuildDeleteClassMessage(impact);
-            _requestDeleteConfirmation(details, () =>
-            {
-                TryExecute(() =>
-                {
-                    var result = _service.DeleteClass(cls.Id);
-                    _reportStatus(
-                        result.ManualCodeWarning ?? $"Clase '{impact.ElementName}' borrada.",
-                        !string.IsNullOrEmpty(result.ManualCodeWarning));
-                });
-            });
-        };
+        deleteBtn.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+            EditorCopy.TooltipClassDelete,
+            _shortcuts,
+            EditorActionId.DeleteSelected);
+        deleteBtn.Pressed += () => RequestDeleteClass(cls.Id);
         _container.AddChild(deleteBtn);
     }
 
@@ -251,11 +331,28 @@ public sealed class ClassInspectorView
         AttributeDefinition attr,
         IReadOnlyList<TypeOption> availableTypes)
     {
-        var card = new PanelContainer();
+        var card = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = EditorCopy.FormatTooltipWithShortcut(
+                "Haz clic en esta tarjeta para seleccionar este dato y poder borrarlo con el teclado",
+                _shortcuts,
+                EditorActionId.DeleteSelected)
+        };
+        _memberCardsById[attr.Id] = card;
         if (string.Equals(attr.Id, _highlightedMemberId, StringComparison.Ordinal))
         {
             ApplyHighlightCardStyle(card);
         }
+
+        card.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            {
+                card.GetViewport()?.GuiReleaseFocus();
+                SelectMemberInPlace(attr.Id);
+            }
+        };
 
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
@@ -270,13 +367,17 @@ public sealed class ClassInspectorView
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             TooltipText = EditorCopy.TooltipAttributeName
         };
+        nameEdit.FocusEntered += () => SelectMemberInPlace(attr.Id);
         var renameBtn = new Button
         {
             Text = "Renombrar",
             TooltipText = EditorCopy.TooltipAttributeRename
         };
         var deleteBtn = CreateDangerButton("×");
-        deleteBtn.TooltipText = EditorCopy.TooltipAttributeDelete;
+        deleteBtn.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+            EditorCopy.TooltipAttributeDelete,
+            _shortcuts,
+            EditorActionId.DeleteSelected);
 
         void CommitRename()
         {
@@ -292,22 +393,7 @@ public sealed class ClassInspectorView
 
         renameBtn.Pressed += CommitRename;
         nameEdit.TextSubmitted += _ => CommitRename();
-        deleteBtn.Pressed += () =>
-        {
-            string msg =
-                $"¿Quieres borrar el dato '{attr.Name}' de '{cls.Name}'? Desaparecerá de esta clase.\n\n" +
-                "Si alguna regla escrita a mano usa este dato, al generar verás dónde actualizarla.";
-            _requestDeleteConfirmation(msg, () =>
-            {
-                TryExecute(() =>
-                {
-                    var result = _service.DeleteAttribute(cls.Id, attr.Id);
-                    _reportStatus(
-                        result.ManualCodeWarning ?? $"Dato '{attr.Name}' borrado.",
-                        !string.IsNullOrEmpty(result.ManualCodeWarning));
-                });
-            });
-        };
+        deleteBtn.Pressed += () => RequestDeleteAttribute(cls.Id, attr.Id);
 
         row1.AddChild(nameEdit);
         row1.AddChild(renameBtn);
@@ -498,11 +584,28 @@ public sealed class ClassInspectorView
         ReferenceDefinition reference,
         IReadOnlyList<ClassOption> targetClasses)
     {
-        var card = new PanelContainer();
+        var card = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = EditorCopy.FormatTooltipWithShortcut(
+                "Haz clic en esta tarjeta para seleccionar este enlace y poder borrarlo con el teclado",
+                _shortcuts,
+                EditorActionId.DeleteSelected)
+        };
+        _memberCardsById[reference.Id] = card;
         if (string.Equals(reference.Id, _highlightedMemberId, StringComparison.Ordinal))
         {
             ApplyHighlightCardStyle(card);
         }
+
+        card.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton mouseEvent && mouseEvent.Pressed && mouseEvent.ButtonIndex == MouseButton.Left)
+            {
+                card.GetViewport()?.GuiReleaseFocus();
+                SelectMemberInPlace(reference.Id);
+            }
+        };
 
         var vbox = new VBoxContainer();
         vbox.AddThemeConstantOverride("separation", 4);
@@ -517,13 +620,17 @@ public sealed class ClassInspectorView
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             TooltipText = EditorCopy.TooltipReferenceName
         };
+        nameEdit.FocusEntered += () => SelectMemberInPlace(reference.Id);
         var renameBtn = new Button
         {
             Text = "Renombrar",
             TooltipText = EditorCopy.TooltipReferenceRename
         };
         var deleteBtn = CreateDangerButton("×");
-        deleteBtn.TooltipText = EditorCopy.TooltipReferenceDelete;
+        deleteBtn.TooltipText = EditorCopy.FormatTooltipWithShortcut(
+            EditorCopy.TooltipReferenceDelete,
+            _shortcuts,
+            EditorActionId.DeleteSelected);
 
         void CommitRename()
         {
@@ -539,25 +646,7 @@ public sealed class ClassInspectorView
 
         renameBtn.Pressed += CommitRename;
         nameEdit.TextSubmitted += _ => CommitRename();
-        deleteBtn.Pressed += () =>
-        {
-            string extra = string.IsNullOrWhiteSpace(reference.OppositeReferenceId)
-                ? string.Empty
-                : " También se limpiará su enlace inverso.";
-            string msg =
-                $"¿Quieres borrar el enlace '{reference.Name}' de '{cls.Name}'? Se eliminará esta conexión.{extra}\n\n" +
-                "Si alguna regla escrita a mano usa este enlace, al generar verás dónde actualizarla.";
-            _requestDeleteConfirmation(msg, () =>
-            {
-                TryExecute(() =>
-                {
-                    var result = _service.DeleteReference(cls.Id, reference.Id);
-                    _reportStatus(
-                        result.ManualCodeWarning ?? $"Enlace '{reference.Name}' borrado.",
-                        !string.IsNullOrEmpty(result.ManualCodeWarning));
-                });
-            });
-        };
+        deleteBtn.Pressed += () => RequestDeleteReference(cls.Id, reference.Id);
 
         row1.AddChild(nameEdit);
         row1.AddChild(renameBtn);
@@ -801,8 +890,37 @@ public sealed class ClassInspectorView
         return button;
     }
 
+    private void SelectMemberInPlace(string? memberId)
+    {
+        if (string.Equals(_highlightedMemberId, memberId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _highlightedMemberId = memberId;
+        foreach (var (id, panel) in _memberCardsById)
+        {
+            if (!GodotObject.IsInstanceValid(panel))
+            {
+                continue;
+            }
+
+            if (string.Equals(id, _highlightedMemberId, StringComparison.Ordinal))
+            {
+                ApplyHighlightCardStyle(panel);
+            }
+            else
+            {
+                panel.RemoveThemeStyleboxOverride("panel");
+            }
+        }
+
+        _onSelectedMemberChanged(memberId);
+    }
+
     private void ClearContainer()
     {
+        _memberCardsById.Clear();
         var children = _container.GetChildren();
         foreach (Node child in children)
         {

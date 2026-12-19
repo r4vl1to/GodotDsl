@@ -13,6 +13,10 @@ public sealed class EditorPreferences
 
     public string? LastOpenedDirectory { get; set; }
 
+    public bool ConfirmBeforeDelete { get; set; } = true;
+
+    public Dictionary<string, string?>? Shortcuts { get; set; }
+
     public Dictionary<string, string>? LastGenModelByModelPath { get; set; }
 }
 
