@@ -116,6 +116,19 @@ public sealed class ShortcutManager
         _bindings[action] = null;
     }
 
+    public bool IsDefault(EditorActionId action)
+    {
+        var current = GetBinding(action);
+        return current is not null && current.Equals(DescriptorsById[action].DefaultBinding);
+    }
+
+    public ShortcutAssignmentResult ResetActionToDefault(
+        EditorActionId action,
+        ShortcutConflictStrategy conflictStrategy = ShortcutConflictStrategy.RejectIfConflict)
+    {
+        return Assign(action, DescriptorsById[action].DefaultBinding, conflictStrategy);
+    }
+
     public void ResetToDefaults()
     {
         _bindings.Clear();

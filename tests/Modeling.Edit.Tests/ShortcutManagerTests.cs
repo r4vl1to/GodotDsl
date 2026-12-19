@@ -145,4 +145,38 @@ public sealed class ShortcutManagerTests
         string saveTooltip = EditorCopy.FormatTooltipWithShortcut(EditorCopy.TooltipSave, manager, EditorActionId.Save);
         Assert.EndsWith("(F2)", saveTooltip);
     }
+
+    [Fact]
+    public void ResetActionToDefault_RestoresSingleAction_AndHandlesConflictWithOtherAction()
+    {
+        var manager = new ShortcutManager();
+        Assert.True(manager.IsDefault(EditorActionId.Save));
+        Assert.True(manager.IsDefault(EditorActionId.Generate));
+
+        // Customize two unrelated actions.
+        Assert.True(manager.Assign(EditorActionId.Save, new KeyBinding("F2")).Applied);
+        Assert.True(manager.Assign(EditorActionId.AutoLayout, new KeyBinding("F3")).Applied);
+        Assert.False(manager.IsDefault(EditorActionId.Save));
+        Assert.False(manager.IsDefault(EditorActionId.AutoLayout));
+
+        // Resetting Save restores only Save, leaving AutoLayout customized.
+        var restored = manager.ResetActionToDefault(EditorActionId.Save);
+        Assert.True(restored.Applied);
+        Assert.True(manager.IsDefault(EditorActionId.Save));
+        Assert.Equal(new KeyBinding("S", ctrl: true), manager.GetBinding(EditorActionId.Save));
+        Assert.Equal(new KeyBinding("F3"), manager.GetBinding(EditorActionId.AutoLayout));
+
+        // If another action now holds Save's default (Ctrl+S), ResetActionToDefault reports the conflict.
+        Assert.True(manager.Assign(EditorActionId.Generate, new KeyBinding("S", ctrl: true), ShortcutConflictStrategy.SwapWithConflicting).Applied);
+        var conflictResult = manager.ResetActionToDefault(EditorActionId.Save, ShortcutConflictStrategy.RejectIfConflict);
+        Assert.False(conflictResult.Applied);
+        Assert.NotNull(conflictResult.Conflict);
+        Assert.Equal(EditorActionId.Generate, conflictResult.Conflict!.ConflictingAction);
+
+        // Resolving via Swap restores both cleanly.
+        var swappedBack = manager.ResetActionToDefault(EditorActionId.Save, ShortcutConflictStrategy.SwapWithConflicting);
+        Assert.True(swappedBack.Applied);
+        Assert.True(manager.IsDefault(EditorActionId.Save));
+        Assert.True(manager.IsDefault(EditorActionId.Generate));
+    }
 }

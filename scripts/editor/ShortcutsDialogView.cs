@@ -31,6 +31,7 @@ public sealed class ShortcutsDialogView
     private readonly Action _onShortcutsOrOptionsChanged;
 
     private readonly Dictionary<EditorActionId, Button> _captureButtons = new();
+    private readonly Dictionary<EditorActionId, Button> _resetButtons = new();
     private EditorActionId? _capturingAction;
     private (EditorActionId TargetAction, KeyBinding Candidate, ShortcutConflict Conflict)? _pendingConflict;
 
@@ -278,6 +279,7 @@ public sealed class ShortcutsDialogView
     private void RebuildRows()
     {
         _captureButtons.Clear();
+        _resetButtons.Clear();
         var existing = new List<Node>();
         foreach (Node child in _listContainer.GetChildren())
         {
@@ -334,11 +336,21 @@ public sealed class ShortcutsDialogView
             };
             clearBtn.Pressed += () => ClearActionBinding(actionId);
 
+            var resetBtn = new Button
+            {
+                Text = "↺",
+                CustomMinimumSize = new Vector2(30f, 0f),
+                TooltipText = $"Restaurar el atajo por defecto de esta acción ({descriptor.DefaultBinding.ToDisplayString()})."
+            };
+            resetBtn.Pressed += () => ResetSingleAction(actionId);
+
             _captureButtons[actionId] = captureBtn;
+            _resetButtons[actionId] = resetBtn;
 
             row.AddChild(textCol);
             row.AddChild(captureBtn);
             row.AddChild(clearBtn);
+            row.AddChild(resetBtn);
             _listContainer.AddChild(row);
         }
 
@@ -363,6 +375,29 @@ public sealed class ShortcutsDialogView
         _onShortcutsOrOptionsChanged();
     }
 
+    private void ResetSingleAction(EditorActionId action)
+    {
+        _capturingAction = null;
+        var desc = ShortcutManager.GetDescriptor(action);
+        var result = _shortcuts.ResetActionToDefault(action, ShortcutConflictStrategy.RejectIfConflict);
+        if (result.Applied)
+        {
+            RefreshRowTexts();
+            SetFeedback($"Atajo de «{desc.Label}» restaurado a su valor por defecto ({desc.DefaultBinding.ToDisplayString()}).", isWarning: false);
+            _onShortcutsOrOptionsChanged();
+            return;
+        }
+
+        if (result.Conflict is not null)
+        {
+            ApplyCapturedBinding(action, desc.DefaultBinding);
+            return;
+        }
+
+        RefreshRowTexts();
+        SetFeedback(result.ErrorMessage ?? "No se pudo restaurar el atajo por defecto.", isWarning: true);
+    }
+
     private void RefreshRowTexts()
     {
         foreach (var (actionId, button) in _captureButtons)
@@ -381,6 +416,14 @@ public sealed class ShortcutsDialogView
             {
                 button.Text = _shortcuts.GetDisplayText(actionId);
                 button.RemoveThemeColorOverride("font_color");
+            }
+        }
+
+        foreach (var (actionId, resetBtn) in _resetButtons)
+        {
+            if (GodotObject.IsInstanceValid(resetBtn))
+            {
+                resetBtn.Disabled = _shortcuts.IsDefault(actionId);
             }
         }
     }
