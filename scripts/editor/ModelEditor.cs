@@ -166,10 +166,10 @@ public partial class ModelEditor : Control
 		_helpDialog = GetNode<AcceptDialog>("HelpDialog");
 		_helpLabel = GetNode<Label>("HelpDialog/HelpScroll/HelpLabel");
 		_shortcutsDialog = GetNode<AcceptDialog>("ShortcutsDialog");
-		var shortcutsFeedbackLabel = GetNode<Label>("ShortcutsDialog/ShortcutsVBox/FeedbackLabel");
-		var shortcutsList = GetNode<VBoxContainer>("ShortcutsDialog/ShortcutsVBox/ShortcutsScroll/ShortcutsList");
-		var confirmDeleteCheckBox = GetNode<CheckBox>("ShortcutsDialog/ShortcutsVBox/ConfirmDeleteCheckBox");
-		var resetDefaultsButton = GetNode<Button>("ShortcutsDialog/ShortcutsVBox/FooterRow/ResetDefaultsButton");
+		var shortcutsFeedbackLabel = GetNode<Label>("ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/FeedbackLabel");
+		var shortcutsList = GetNode<VBoxContainer>("ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/ShortcutsList");
+		var confirmDeleteCheckBox = GetNode<CheckBox>("ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/OptionsRow/ConfirmDeleteCheckBox");
+		var resetDefaultsButton = GetNode<Button>("ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/OptionsRow/ResetDefaultsButton");
 		_shortcutConflictDialog = GetNode<ConfirmationDialog>("ShortcutConflictDialog");
 
 		_generateConfigDialog = GetNode<ConfirmationDialog>("GenerateConfigDialog");

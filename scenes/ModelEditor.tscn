@@ -432,52 +432,52 @@ autowrap_mode = 3
 [node name="ShortcutsDialog" type="AcceptDialog" parent="."]
 title = "Atajos de teclado"
 initial_position = 2
-size = Vector2i(640, 520)
+size = Vector2i(680, 520)
 unresizable = false
-min_size = Vector2i(540, 380)
+min_size = Vector2i(520, 340)
 ok_button_text = "Cerrar"
 
-[node name="ShortcutsVBox" type="VBoxContainer" parent="ShortcutsDialog"]
+[node name="ShortcutsScroll" type="ScrollContainer" parent="ShortcutsDialog"]
 offset_left = 8.0
 offset_top = 8.0
-offset_right = 632.0
+offset_right = 672.0
 offset_bottom = 471.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShortcutsVBox" type="VBoxContainer" parent="ShortcutsDialog/ShortcutsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="FeedbackLabel" type="Label" parent="ShortcutsDialog/ShortcutsVBox"]
+[node name="FeedbackLabel" type="Label" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Haz clic en un atajo y pulsa la nueva combinación de teclas (Esc para cancelar)."
 autowrap_mode = 3
 
-[node name="ShortcutsScroll" type="ScrollContainer" parent="ShortcutsDialog/ShortcutsVBox"]
+[node name="OptionsRow" type="HBoxContainer" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="ShortcutsList" type="VBoxContainer" parent="ShortcutsDialog/ShortcutsVBox/ShortcutsScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="OptionsSeparator" type="HSeparator" parent="ShortcutsDialog/ShortcutsVBox"]
+[node name="ConfirmDeleteCheckBox" type="CheckBox" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/OptionsRow"]
 layout_mode = 2
-
-[node name="ConfirmDeleteCheckBox" type="CheckBox" parent="ShortcutsDialog/ShortcutsVBox"]
-layout_mode = 2
+size_flags_horizontal = 3
 button_pressed = true
-text = "Pedir confirmación antes de borrar clases, datos o enlaces"
+text = "Pedir confirmación al borrar"
 
-[node name="FooterRow" type="HBoxContainer" parent="ShortcutsDialog/ShortcutsVBox"]
+[node name="ResetDefaultsButton" type="Button" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox/OptionsRow"]
 layout_mode = 2
-theme_override_constants/separation = 8
+text = "Restaurar todos por defecto"
 
-[node name="ResetDefaultsButton" type="Button" parent="ShortcutsDialog/ShortcutsVBox/FooterRow"]
+[node name="OptionsSeparator" type="HSeparator" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox"]
 layout_mode = 2
-text = "Restaurar valores por defecto"
+
+[node name="ShortcutsList" type="VBoxContainer" parent="ShortcutsDialog/ShortcutsScroll/ShortcutsVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="ShortcutConflictDialog" type="ConfirmationDialog" parent="."]
 title = "Atajo ya en uso"

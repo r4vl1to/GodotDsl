@@ -59,10 +59,12 @@ public sealed class ShortcutsDialogView
         _onShortcutsOrOptionsChanged = onShortcutsOrOptionsChanged;
 
         _dialog.Unresizable = false;
-        _dialog.MinSize = new Vector2I(540, 380);
+        _dialog.WrapControls = false;
+        _dialog.MinSize = new Vector2I(520, 340);
         _dialog.OkButtonText = "Cerrar";
 
         _conflictDialog.Unresizable = false;
+        _conflictDialog.WrapControls = false;
         _conflictDialog.MinSize = new Vector2I(440, 200);
         _conflictDialog.DialogAutowrap = true;
         _conflictDialog.OkButtonText = "Reasignar aquí";
@@ -90,7 +92,7 @@ public sealed class ShortcutsDialogView
         _confirmDeleteCheckBox.SetPressedNoSignal(_getConfirmBeforeDelete());
         SetFeedback("Haz clic en un atajo y pulsa la nueva combinación de teclas (Esc para cancelar).", isWarning: false);
         RebuildRows();
-        _dialog.PopupCenteredClamped(new Vector2I(640, 520), 0.85f);
+        _dialog.PopupCenteredClamped(new Vector2I(680, 520), 0.85f);
     }
 
     public void CancelCapture()
@@ -323,7 +325,7 @@ public sealed class ShortcutsDialogView
             var actionId = descriptor.Id;
             var captureBtn = new Button
             {
-                CustomMinimumSize = new Vector2(180f, 0f),
+                CustomMinimumSize = new Vector2(165f, 0f),
                 TooltipText = "Haz clic y pulsa la nueva combinación de teclas para esta acción."
             };
             captureBtn.Pressed += () => BeginCapture(actionId);
@@ -331,7 +333,7 @@ public sealed class ShortcutsDialogView
             var clearBtn = new Button
             {
                 Text = "×",
-                CustomMinimumSize = new Vector2(30f, 0f),
+                CustomMinimumSize = new Vector2(28f, 0f),
                 TooltipText = "Quitar el atajo de teclado de esta acción."
             };
             clearBtn.Pressed += () => ClearActionBinding(actionId);
@@ -339,7 +341,7 @@ public sealed class ShortcutsDialogView
             var resetBtn = new Button
             {
                 Text = "↺",
-                CustomMinimumSize = new Vector2(30f, 0f),
+                CustomMinimumSize = new Vector2(28f, 0f),
                 TooltipText = $"Restaurar el atajo por defecto de esta acción ({descriptor.DefaultBinding.ToDisplayString()})."
             };
             resetBtn.Pressed += () => ResetSingleAction(actionId);
